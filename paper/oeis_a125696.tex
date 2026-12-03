@@ -1,0 +1,1462 @@
+\documentclass[11pt,reqno]{amsart}
+
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage{lmodern}
+\usepackage[expansion=false]{microtype}
+\usepackage[margin=1.1in]{geometry}
+\usepackage{amsmath,amssymb,amsthm,mathtools}
+\usepackage{booktabs}
+\usepackage{enumitem}
+\usepackage[hidelinks,bookmarks=false]{hyperref}
+
+\raggedbottom
+
+\newtheorem{theorem}{Theorem}[section]
+\newtheorem{proposition}[theorem]{Proposition}
+\newtheorem{lemma}[theorem]{Lemma}
+\newtheorem{corollary}[theorem]{Corollary}
+\theoremstyle{definition}
+\newtheorem{definition}[theorem]{Definition}
+\theoremstyle{remark}
+\newtheorem{remark}[theorem]{Remark}
+
+\newcommand{\N}{\mathbb{N}}
+\newcommand{\R}{\mathbb{R}}
+\newcommand{\src}{\mathrm{src}}
+\newcommand{\tgt}{\mathrm{tgt}}
+\newcommand{\im}{\mathrm{im}}
+\newcommand{\rng}{\mathrm{rng}}
+\newcommand{\off}{\mathrm{off}}
+\newcommand{\HB}{\mathrm{HB}}
+\newcommand{\exc}{\mathrm{exc}}
+\newcommand{\op}{\mathrm{op}}
+\newcommand{\leandecl}[2]{\texttt{#1} (\texttt{\#L#2})}
+
+\title[Almost All Finite Categories Are Monoids]{Almost All Finite Categories Are Monoids: Resolution of the Cruttwell--Leblanc Conjecture (OEIS A125696)}
+
+\author{Shubham Milind Phal}
+\author{Gemini (Google DeepMind)}
+
+\subjclass[2020]{Primary 18A99, 05A16; Secondary 18B40, 20M10}
+\keywords{Finite categories, enumeration of categories, finite monoids, 3-nilpotent semigroups, Kleitman--Rothschild--Spencer theorem, associative partial operations, OEIS A125696, OEIS A058129}
+
+\begin{document}
+
+\begin{abstract}
+Let $c(n)$ denote the number of isomorphism classes of finite categories with exactly
+$n$ morphisms (OEIS A125696), and let $m(n)$ denote the number of isomorphism classes
+of monoids of order $n$, equivalently one-object categories with $n$ morphisms
+(OEIS A058129). In 2014, G.~S.~H.~Cruttwell and R.~Leblanc conjectured that
+$\lim_{n \to \infty} m(n) / c(n) = 1$, so that asymptotically almost all finite
+categories have a single object. We prove this conjecture unconditionally, together
+with quantitative super-exponential decay bounds on the ratio of multi-object
+categories to monoids in both the unlabelled and labelled models: for all sufficiently
+large $n$,
+\[
+  \frac{c(n) - m(n)}{m(n)} \le \exp\!\left(-\frac{2}{5}\, n \log n\right)
+  \qquad \text{and} \qquad
+  \frac{C(n) - M(n)}{M(n)} \le \exp\!\left(-\frac{7}{5}\, n \log n\right),
+\]
+where $C(n)$ and $M(n)$ count labelled categories and labelled monoids on an
+$n$-element morphism set. The key ingredient is a self-contained
+Kleitman--Rothschild--Spencer-type structure and counting theorem for finite
+categories with a prescribed set $E$ of $r$ identity morphisms and prescribed source
+and target maps $\src, \tgt$ on $E^c$: setting $k = n - r = |E^c|$ and
+$F(k) = \max(\{1\} \cup \{t^{(k - t)^2} : 1 \le t \le k\})$, the number of associative
+partial composition laws extending $(E, \src, \tgt)$ is at most
+$F(k)\exp(\tfrac{2}{5} k \log k)$ for all sufficiently large $k$. Passing from
+$r = 1$ to $r \ge 2$ lowers $\log F(n - r)$ by more than $\tfrac{9}{5}(r - 1) n \log n$,
+overwhelming both $\exp(\tfrac{2}{5} n \log n)$ and the relabelling factor
+$n! \le \exp(n \log n)$. Every step is formalized in Lean~4 over Mathlib.
+\end{abstract}
+
+\maketitle
+
+\section{Introduction}\label{sec:intro}
+
+\subsection{Background and main results}\label{subsec:background}
+A finite category may be specified purely in terms of its finite set of morphisms,
+equipped with unary source and target operations mapping each morphism to its domain
+and codomain identity morphisms, together with an associative partial binary
+composition defined whenever the target of the first morphism equals the source of the
+second. Counting isomorphism classes of categories by their total number of morphisms
+$n$---unlike counting by number of objects, which yields infinitely many isomorphism
+classes whenever at least one object is present---produces a finite integer sequence
+$c(n)$, recorded as sequence A125696 in the On-Line Encyclopedia of Integer
+Sequences~\cite{AB07a} and refined by number of objects in
+A125697~\cite{AB07b}. Within these $c(n)$ isomorphism classes sit the $m(n)$
+isomorphism classes of one-object categories with $n$ morphisms, which correspond
+bijectively to monoids of order $n$ (OEIS A058129~\cite{Bow00}).
+
+The systematic enumeration of finite categories with $n$ morphisms was investigated by
+Cruttwell and Leblanc~\cite{CL14}, who extended earlier counts for $n \le 6$ due to
+Adams-Watters and Bower~\cite{AB07a} up to $n \le 9$, with a subsequent correction at
+$n = 9$ due to Spitz~\cite{AB07a,AB07b,Spi26}; see also Allouch~\cite{All10,All12},
+Ghannoum~\cite{Gha22}, and Ghannoum and Simpson~\cite{GS22} for structural and
+enumerative work on finite categories and their semigroupal building blocks.
+Table~\ref{tab:counts} records the known values of $c(n)$, $m(n)$, the multi-object
+count $c(n) - m(n)$, the monoid proportion $m(n) / c(n)$, and the
+multi-object-to-monoid ratio $(c(n) - m(n)) / m(n)$ for $0 \le n \le 9$.
+
+\begin{table}[ht]
+\centering
+\caption{Isomorphism classes of categories with $n$ morphisms versus monoids of order
+$n$ for $0 \le n \le 9$~\cite{AB07a,Bow00,CL14,Spi26}. Here $c(0) = 1$ counts the
+empty category, which has zero objects and is not a monoid; ratio values are rounded
+to six decimal places.}\label{tab:counts}
+\begin{tabular}{rrrrrr}
+\toprule
+$n$ & $c(n)$ (A125696) & $m(n)$ (A058129) & $c(n) - m(n)$ & $m(n)/c(n)$ & $(c(n)-m(n))/m(n)$ \\
+\midrule
+$0$ & $1$             & $0$             & $1$         & $0.000000$ & ---        \\
+$1$ & $1$             & $1$             & $0$         & $1.000000$ & $0.000000$ \\
+$2$ & $3$             & $2$             & $1$         & $0.666667$ & $0.500000$ \\
+$3$ & $11$            & $7$             & $4$         & $0.636364$ & $0.571429$ \\
+$4$ & $55$            & $35$            & $20$        & $0.636364$ & $0.571429$ \\
+$5$ & $329$           & $228$           & $101$       & $0.693009$ & $0.442982$ \\
+$6$ & $2{,}858$       & $2{,}237$       & $621$       & $0.782715$ & $0.277604$ \\
+$7$ & $36{,}440$      & $31{,}559$      & $4{,}881$   & $0.866054$ & $0.154663$ \\
+$8$ & $1{,}723{,}286$ & $1{,}668{,}997$ & $54{,}289$  & $0.968497$ & $0.032528$ \\
+$9$ & $3{,}687{,}822{,}931$ & $3{,}685{,}886{,}630$ & $1{,}936{,}301$ & $0.999475$ & $0.000525$ \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Motivated by this numerical behavior and by the theorem of Kleitman, Rothschild, and
+Spencer~\cite{KRS76} that asymptotically almost all finite semigroups (cf.\ OEIS
+A001423~\cite{Slo}) are $3$-nilpotent---refined and extended to monoids and related
+structures by Korshunov~\cite{Kor78}, Koubek and R\"odl~\cite{KR85}, Distler and
+Mitchell~\cite{DM12}, Dolinka, FitzGerald, and Mitchell~\cite{DFM26}, and
+Sweeney~\cite{Swe25}---Cruttwell and Leblanc~\cite{CL14} conjectured in 2014 that
+almost all finite categories are monoids, namely that $m(n) / c(n) \to 1$ as
+$n \to \infty$. This conjecture is recorded on OEIS A125696~\cite{AB07a} (where
+Beregovsky's 2025 formula entry writes $a(n) = \mathrm{A058129}(n)(1 + o(n))$ with an
+evident slip for $1 + o(1)$; compare also the related problem~\cite{Nie14}). As
+Cruttwell and Leblanc noted, together with the predominance of $3$-nilpotent monoids
+obtained by adjoining an identity to $3$-nilpotent semigroups of order $n - 1$, this
+implies that almost all finite categories are $3$-nilpotent semigroups with an
+identity adjoined.
+
+Two structural obstructions prevent a direct black-box reduction from finite
+categories to the Kleitman--Rothschild--Spencer theorem for semigroups. Given a
+multi-object category on $n$ morphisms with $r \ge 2$ identities $E$ and $k = n - r$
+non-identity morphisms $E^c$, one might try to adjoin an absorbing zero element $0$
+representing undefined compositions:
+\begin{enumerate}[label=(\arabic*),leftmargin=2em]
+\item \emph{Failure of zero-adjunction to stay within $k$-element semigroups at
+$r = 2$.} Adjoining $0$ to all $n$ morphisms yields a semigroup of order $n + 1$,
+whose count is far larger than the monoid peak $F(n - 1)$. Restricting to
+$E^c \cup \{0\}$ still has order $k + 1 = n - 1$ when $r = 2$---matching rather than
+beating $F(n - 1)$---and is not even closed under composition, because two
+non-identity morphisms $x, y \in E^c$ may compose to an identity $e \in E$ (for
+instance in invertible or section--retraction pairs), where $(x \circ y) \circ z = z$
+whereas substituting $0$ for $x \circ y$ gives $0 \circ z = 0 \ne z$.
+\item \emph{Precision required at the $O(n \log n)$ scale for both labelled and
+unlabelled counts.} The leading term of $\log F(n - 1)$ is
+$(n - 1)^2 \log\bigl((n - 1)/(2 \log(n - 1))\bigr)$, and for $r = 2$ the peak drop
+$\log F(n - 1) - \log F(n - 2)$ is $(2 - o(1)) n \log n$. An upper bound on
+categorical tables over $k$ non-identity morphisms with a multiplicative error as
+large as $\exp(2 k \log k)$ (let alone $\exp(c k^2 / \log k)$) erases the $r = 2$ gap,
+and passing to isomorphism classes via $m(n) \ge M(n) / n!$ without computing
+multi-object automorphism groups absorbs an additional factor of
+$n! = \exp(n \log n - O(n))$. Consequently, the categorical upper bound for fixed
+$(E, \src, \tgt)$ must achieve multiplicative error $\exp((1 - \delta) k \log k)$ with
+$\delta > 0$, uniformly over all identity sets $E$ with $|E| \ge 2$ and all endpoint
+distributions $(\src, \tgt)$.
+\end{enumerate}
+
+We overcome both obstructions directly inside the partial categorical algebra and
+resolve the Cruttwell--Leblanc conjecture with explicit super-exponential decay rates.
+Throughout, $\log$ denotes the natural logarithm. In namespace
+\texttt{OeisA125696}, the counts $c(n)$ and $m(n)$ are formalized as
+\leandecl{categoryCount}{61} and \leandecl{monoidCount}{65}, and their labelled
+counterparts $C(n)$ and $M(n)$ are formalized as
+\leandecl{labelledCategoryCount}{69} and \leandecl{labelledMonoidCount}{73}.
+
+\begin{theorem}[Cruttwell--Leblanc conjecture, OEIS A125696]\label{thm:main}
+Formalized as \leandecl{oeis\_a125696}{9174}. As $n \to \infty$, the proportion of
+isomorphism classes of categories with $n$
+morphisms that are monoids tends to $1$:
+\[
+  \lim_{n \to \infty} \frac{m(n)}{c(n)} = 1.
+\]
+\end{theorem}
+
+Theorem~\ref{thm:main} follows from a quantitative super-exponential decay bound on
+unlabelled multi-object categories, accompanied by a sharper labelled bound.
+
+\begin{theorem}[Unlabelled multi-object decay]\label{thm:unlab-decay}
+For all sufficiently large $n \in \N$,
+\[
+  \frac{c(n) - m(n)}{m(n)} \le \exp\!\left(-\frac{2}{5}\, n \log n\right).
+\]
+\end{theorem}
+
+\begin{theorem}[Labelled multi-object decay]\label{thm:lab-decay}
+Let $C(n)$ and $M(n)$ denote the numbers of labelled category structures and labelled
+one-object category structures on $\{0, 1, \dots, n - 1\}$. For all sufficiently large
+$n \in \N$,
+\[
+  \frac{C(n) - M(n)}{M(n)} \le \exp\!\left(-\frac{7}{5}\, n \log n\right).
+\]
+\end{theorem}
+
+\begin{corollary}[Labelled monoid dominance]\label{cor:lab-main}
+As $n \to \infty$, one has $\lim_{n \to \infty} M(n) / C(n) = 1$.
+\end{corollary}
+
+At the core of Theorems~\ref{thm:main}--\ref{thm:lab-decay} is a self-contained
+categorical Kleitman--Rothschild--Spencer upper bound for arrow tables on
+$\{0, \dots, n - 1\}$ with prescribed identity set $E$ and endpoint maps
+$\src, \tgt$. Define the $3$-nilpotent peak function
+\[
+  F(k) := \max\bigl(\{1\} \cup \{t^{(k - t)^2} : 1 \le t \le k\}\bigr)
+  \qquad (k \in \N),
+\]
+and write $\mathcal{T}(E, \src, \tgt)$ for the set of arrow tables $C$ on
+$\{0, \dots, n - 1\}$ whose set of identity morphisms is $E$ and whose source and
+target maps are $\src$ and $\tgt$.
+
+\begin{theorem}[Categorical Kleitman--Rothschild--Spencer upper bound]\label{thm:cat-krs}
+For every $n \in \N$, every subset $E \subseteq \{0, \dots, n - 1\}$ such that
+$k := |E^c|$ satisfies $\log k \ge 10^{24}$, and every pair of maps
+$\src, \tgt : \{0, \dots, n - 1\} \to \{0, \dots, n - 1\}$,
+\[
+  \bigl|\mathcal{T}(E, \src, \tgt)\bigr|
+  \le F(k)\,\exp\!\left(\frac{2}{5}\, k \log k\right).
+\]
+\end{theorem}
+
+The upper bound in Theorem~\ref{thm:cat-krs} depends only on $k = n - |E|$ and is
+uniform in both the ambient size $n$ (so $|E|$ may be arbitrarily large relative to
+$k$) and $(\src, \tgt)$. A single two-object configuration with one isolated identity
+$e_1$ and $k = n - 2$ non-identity endomorphisms at $e_0$ forming a $3$-nilpotent
+semigroup with identity $e_0$ satisfies $|\mathcal{T}(E, \src, \tgt)| \ge F(k)$, so
+Theorem~\ref{thm:cat-krs} is sharp up to the subleading factor
+$\exp(\tfrac{2}{5} k \log k)$ and achieves the sub-factorial exponent $\tfrac{2}{5} < 1$
+required for both labelled and unlabelled categories.
+
+\subsection{Architecture of the proof}\label{subsec:arch}
+Because $\exp(\tfrac{2}{5} k \log k)$ lies strictly below $\exp(k \log k)$, no encoding
+step in the proof of Theorem~\ref{thm:cat-krs} can afford an uncontrolled $k \log k$
+entropy cost---neither recording an unrestricted plurality map $I_{00} \to R$ of cost
+$t^k \approx \exp(k \log k)$ nor allowing a residual tail $\{e_0, x, y\}$ to inflate
+$k_0^{k^2}$ to $(k_0 + c)^{k^2}$ with $c \ge 1$. The argument proceeds in six stages:
+\begin{enumerate}[label=(\arabic*),leftmargin=2em]
+\item \emph{Quotient decomposition, $3$-nilpotent lower bound, and peak shift
+(Section~\ref{sec:model}).} We identify $E(C) = \im(\src_C) = \im(\tgt_C)$, normalize
+every multi-object isomorphism class to have $E(C) = \{0, \dots, r - 1\}$ with
+$2 \le r \le n$, construct $F(n - 1)$ labelled $3$-nilpotent monoids on
+$\{0, \dots, n - 1\}$ with identity $0$, absorbing zero $1 \in \{1, \dots, t\}$, and
+arbitrary products $\{t + 1, \dots, n - 1\}^2 \to \{1, \dots, t\}$, and prove both the
+second-order lower bound on $\log F(k)$ and the shift inequality
+$\log F(k) + \tfrac{9}{5}(K - k) K \log K \le \log F(K)$ for $k < K$ with
+$9 K \le 10 k$.
+\item \emph{Proper reducibles and block-cover compression (Section~\ref{sec:coarse}).}
+Without adjoining a zero element, we define the set of strict proper reducibles
+\[
+  R(C) := \bigl\{z \in E^c : \exists x, y \in E^c \setminus \{z\},\ x \circ_C y = z\bigr\}
+\]
+and the irreducible complement $I(C) := E^c \setminus R(C)$. When $x \circ_C y \in E$,
+the endpoint axiom forces $x \circ_C y = \src(x) = \tgt(y)$, contributing at most one
+extra choice rather than $|E|$ and preserving uniformity in $n$. Partitioning $E^c$
+into $L = \lceil (\log k)^3 \rceil$ balanced blocks, greedily extracting rows with step
+$\lceil (\log k)^2 \rceil$, and applying associativity reconstruction on a
+witness-disjoint subset $W \subseteq R(C) \setminus Y_{j_0}$ extracted via a $5:1$
+degree argument eliminates all tables with $|R(C)| > 13 k / \log k$.
+\item \emph{Dominant object concentration (Section~\ref{subsec:dom}).} When
+$|R(C)| < k / (100 \log k)$, the direct bound $(|R(C)| + 3)^{k^2}$ is negligible
+compared with $F(k)$. When $k / (100 \log k) \le |R(C)| \le 13 k / \log k$, if fewer
+than $\tfrac{99}{100}|I|^2$ pairs in $I \times I$ are composable then forced undefined
+entries already save $\Omega(k^2 \log k)$; otherwise a unique dominant identity
+$e_0 \in E$ concentrates more than $\tfrac{98}{100}|I|$ irreducible morphisms in its
+endomorphism set $I_{00}$, where each product $x \circ_C y$ lies in
+$R(C) \cup \{e_0, x, y\}$.
+\item \emph{Two-sided Hamming balls, separating tuples, sticky sets, and master border
+reduction (Sections~\ref{subsec:balls}--\ref{subsec:regimes}).} On each dominant
+stratum with $t = |R|$, we form the two-sided close balls
+$B_C(z_0) = \{z \in R : 10^5 d_L(z, z_0) < k \text{ and } 10^5 d_R(z, z_0) < k\}$ with
+respect to $I_{00}$-disagreements, select a ball $K_0 = B_C(z_*)$ of maximum size
+$k_0$, and split $R \setminus K_0 = D_{1,L} \sqcup D_{1,R} \sqcup D_2$ with deficit
+$d = t - k_0$. After absorbing morphisms with large self-fixation or approximate-unit
+behavior into sticky sets $S_L, S_R \subseteq I_{00}$, a probabilistic first-moment
+argument furnishes separating $q_0$-tuples ($q_0 = \lceil 8 \times 10^5 \log k \rceil$
+for $d \ge 1$, and $q_0 = 0$ for $d = 0$) confining every off-diagonal $R$-value
+$y \circ_C w$ to a border-determined fiber $F(y, w) \subseteq R$ of size at most $k_0$.
+Combining the master border encoding with missing-value reconstruction of $K_0 \times R$
+eliminates off-window strata $k_0 \notin [\tfrac{2}{5} k / \log k,
+\tfrac{31}{50} k / \log k]$ and all strata with large deficit $d \ge 100$, large sticky
+count $|S_L| + |S_R| \ge 10^{14}$, or large plurality-exception count
+$\max(e_L, e_R) > k / 20$.
+\item \emph{Opposite-category duality and sub-$k \log k$ core analysis
+(Section~\ref{sec:core}).} Using duality $C \mapsto C^{\op}$ on the remaining core, we
+first prove an almost-constant dichotomy for the row and column plurality maps
+$g_L, g_R$ at deviation threshold $\lfloor k / 500 \rfloor$, lowering their combined
+entropy to $\exp(\tfrac{3}{500} k \log k)$ while respecting the index-$4$ nilpotent
+obstruction at $d = 1$ (Remark~\ref{rem:index4}). Second, we eliminate the entire
+standard tail $\{e_0, x, y\}$ outside a mask of at most
+$7 \times 10^6 k \lceil \log k \rceil$ pairs: $x \circ_C y = e_0$ is deterministically
+impossible on distinct non-sticky morphisms (Lemma~\ref{lem:no-unit}), and
+$x \circ_C y \in \{x, y\}$ is controlled by bounding absorbing columns and
+low-variation rows/columns, leaving at most $F(k)\exp(\tfrac{3}{10} k \log k)$
+pure-core tables.
+\item \emph{Multi-object stratum summation (Section~\ref{sec:summation}).} Across
+$r = 2$, $3 \le r \le \lfloor n / 10 \rfloor$, and $r > \lfloor n / 10 \rfloor$, each
+stratum $\binom{n}{r} r^{2(n - r)} B(n, r)$ is at most
+$F(n - 1)\exp(-\tfrac{3}{2} n \log n)$. Summing over $r$ yields exponent
+$-\tfrac{7}{5} n \log n$ for labelled categories and, via
+$F(n - 1) \le n!\, m(n)$ and $n! \le \exp(n \log n)$, exponent
+$-\tfrac{2}{5} n \log n$ for unlabelled categories.
+\end{enumerate}
+
+\section{Arrow tables, quotient decomposition, and the 3-nilpotent peak}\label{sec:model}
+
+\subsection{Arrow tables and identity morphisms}\label{subsec:arrow}
+Fix $n \in \N$ and let $[n] := \{0, 1, \dots, n - 1\}$. An \emph{arrow table} on
+$[n]$ (\leandecl{ArrowTable}{36}) is a triple
+$C = (\src, \tgt, \circ)$ of maps $\src, \tgt : [n] \to [n]$ and a partial operation
+$\circ : [n] \times [n] \to [n] \cup \{\bot\}$ (writing $f \circ g$ in
+diagrammatic order: first $f$, then $g$) satisfying four axioms for all
+$f, g, h \in [n]$:
+\begin{enumerate}[label=(\arabic*),leftmargin=2em]
+\item (\emph{Composability}) $f \circ g \ne \bot$ if and only if $\tgt(f) = \src(g)$.
+\item (\emph{Endpoints}) If $f \circ g = h \in [n]$, then $\src(h) = \src(f)$ and
+$\tgt(h) = \tgt(g)$.
+\item (\emph{Source and target identities}) $\src(f) \circ f = f$ and
+$f \circ \tgt(f) = f$.
+\item (\emph{Associativity}) $(f \circ g) \star h = f \star (g \circ h)$, where
+$\bot \star x = x \star \bot = \bot$ and $u \star v = u \circ v$ for $u, v \in [n]$.
+\end{enumerate}
+
+Two arrow tables $C, D$ of size $n$ are \emph{isomorphic}, written $C \cong D$
+(\leandecl{Isomorphic}{50}), if there exists a permutation $\sigma \in S_n$
+such that $\sigma(\src_C(f)) = \src_D(\sigma(f))$,
+$\sigma(\tgt_C(f)) = \tgt_D(\sigma(f))$, and
+$\sigma(f \circ_C g) = \sigma(f) \circ_D \sigma(g)$ (with $\sigma(\bot) = \bot$) for
+all $f, g \in [n]$. An arrow table $C$ \emph{has one object}
+(\leandecl{HasOneObject}{57}) if there exists $e \in [n]$ such that
+$\src_C(f) = \tgt_C(f) = e$ for all $f \in [n]$. The relation $\cong$ is an equivalence
+relation on the finite set $\mathcal{A}_n$ of arrow tables of size $n$ and preserves
+the one-object predicate, while the opposite table
+$C^{\op} := (\tgt_C, \src_C, (f, g) \mapsto g \circ_C f)$ defines an involution on
+$\mathcal{A}_n$ exchanging $\mathcal{T}(E, \src, \tgt)$ with
+$\mathcal{T}(E, \tgt, \src)$. Hence $C(n) = |\mathcal{A}_n|$ and
+$M(n) = |\{C \in \mathcal{A}_n : C \text{ has one object}\}|$, while
+$c(n) = |\mathcal{A}_n / {\cong}|$ and $m(n)$ counts one-object isomorphism classes,
+giving the decompositions
+\[
+  c(n) = m(n) + c_{\ge 2}(n), \qquad C(n) = M(n) + C_{\ge 2}(n),
+\]
+where $c_{\ge 2}(n)$ and $C_{\ge 2}(n)$ count isomorphism classes and labelled
+instances of arrow tables not having one object. (Direct enumeration for $0 \le n \le 3$ gives $(C(n), M(n))$ equal to
+$(1, 0)$, $(1, 1)$, $(5, 4)$, $(52, 33)$ and $(c(n), m(n))$ equal to $(1, 0)$,
+$(1, 1)$, $(3, 2)$, $(11, 7)$, matching Table~\ref{tab:counts}.)
+
+\begin{lemma}[Identity set and determination on $E$]\label{lem:id}
+For any arrow table $C \in \mathcal{A}_n$, define $E(C) := \im(\src_C) \subseteq [n]$.
+\begin{enumerate}[label=(\arabic*),leftmargin=2em]
+\item Every $f \in [n]$ satisfies
+$\src_C(\src_C(f)) = \tgt_C(\src_C(f)) = \src_C(f)$ and
+$\src_C(\tgt_C(f)) = \tgt_C(\tgt_C(f)) = \tgt_C(f)$. Therefore $E(C) = \im(\tgt_C)$,
+and both coincide with $\{e \in [n] : \src_C(e) = e\}$ and
+$\{e \in [n] : \tgt_C(e) = e\}$.
+\item For every $e \in E(C)$ and $f \in [n]$, one has $e \circ_C f = f$ if
+$\src_C(f) = e$ and $\bot$ otherwise; symmetrically, $f \circ_C e = f$ if
+$\tgt_C(f) = e$ and $\bot$ otherwise. In particular, two tables
+$C_1, C_2 \in \mathcal{T}(E, \src, \tgt)$ agreeing on $E^c \times E^c$ are equal.
+\item For $n \ge 1$, $|E(C)| \ge 1$, and $C$ has one object if and only if
+$|E(C)| = 1$.
+\item If $f, g \in [n]$ satisfy $f \circ_C g = h \in E(C)$, then
+$h = \src_C(f) = \tgt_C(g)$. Hence for every $C \in \mathcal{T}(E, \src, \tgt)$ and
+$(f, g) \in E^c \times E^c$, the entry $f \circ_C g$ lies in $E^c \cup \{\src(f)\}$ if
+$\tgt(f) = \src(g)$ and in $E^c \cup \{\bot\}$ otherwise, an alphabet of size
+$|E^c| + 1$; in particular $|\mathcal{T}(E, \src, \tgt)| \le (|E^c| + 1)^{|E^c|^2}$.
+\end{enumerate}
+\end{lemma}
+
+\begin{proof}
+(1) Applying the endpoint and composability axioms to $\src(f) \circ f = f$ and
+$f \circ \tgt(f) = f$ gives the four identities, and equality of the four sets follows.
+(2) If $e \in E(C)$ and $\src(f) = e$, then $e \circ f = \src(f) \circ f = f$; if
+$\src(f) \ne e = \tgt(e)$, composability forces $e \circ f = \bot$, and symmetrically
+for $f \circ e$. (3) When $n \ge 1$, $\src(0) \in E(C)$, and $E(C) = \{e\}$ is
+equivalent to $\src(f) = \tgt(f) = e$ for all $f$ by (1). (4) If
+$f \circ g = h \in E(C)$, then $h = \src(h) = \src(f)$ and $h = \tgt(h) = \tgt(g)$ by
+(1) and the endpoint axiom; injecting $\mathcal{T}(E, \src, \tgt)$ into functions on
+$E^c \times E^c$ yields $(|E^c| + 1)^{|E^c|^2}$.
+\end{proof}
+
+\begin{lemma}[Unlabelled and labelled multi-object stratum sums]\label{lem:strata}
+Let $n \ge 1$, and for $0 \le r \le n$ set $E_r := \{i \in [n] : i < r\}$. Suppose
+$B : \N \to \N$ satisfies $|\mathcal{T}(E, \src, \tgt)| \le B(|E|)$ for all
+$E \subseteq [n]$ with $|E| \ge 2$ and all $\src, \tgt : [n] \to [n]$ (respectively,
+for $E = E_r$ with $2 \le r \le n$). Then
+\[
+  c(n) - m(n) \le \sum_{r = 2}^{n} r^{2(n - r)} B(r), \qquad
+  C(n) - M(n) \le \sum_{r = 2}^{n} \binom{n}{r} r^{2(n - r)} B(r).
+\]
+\end{lemma}
+
+\begin{proof}
+For any $E \subseteq [n]$ of size $r \ge 2$, every $C$ with $E(C) = E$ fixes $E$ under
+$\src_C, \tgt_C$ and maps $E^c$ into $E$, allowing $r^{2(n - r)}$ pairs $(\src, \tgt)$
+and hence at most $r^{2(n - r)} B(r)$ tables. Summing over $2 \le r \le n$ and all
+$\binom{n}{r}$ subsets $E$ of size $r$ yields the labelled inequality by
+Lemma~\ref{lem:id}(3). For the unlabelled inequality, any $C \in \mathcal{A}_n$ with
+$r = |E(C)| \ge 2$ admits a permutation $\sigma \in S_n$ sending $E(C)$ onto $E_r$,
+producing $C' \cong C$ with $E(C') = E_r$; choosing one such representative per class
+injects the multi-object quotient into
+$\bigsqcup_{r = 2}^{n} \{C \in \mathcal{A}_n : E(C) = E_r\}$.
+\end{proof}
+
+\subsection{Explicit 3-nilpotent monoid lower bound and peak shift}\label{subsec:peak}
+
+\begin{lemma}[$3$-nilpotent monoid lower bounds]\label{lem:monoid-lb}
+For every $n \ge 2$, one has $F(n - 1) \le M(n) \le n!\, m(n)$, and moreover
+$m(n) \ge 1$ for every $n \ge 1$.
+\end{lemma}
+
+\begin{proof}
+Fix $t \in \{1, \dots, n - 1\}$, and set $T = \{1, \dots, t\}$ and
+$U = \{t + 1, \dots, n - 1\}$, so $|T| = t$ and $|U| = n - 1 - t$. For each map
+$\phi : U \times U \to T$, define $C_\phi \in \mathcal{A}_n$ with
+$\src \equiv \tgt \equiv 0$ and total composition
+\[
+  f \circ_\phi g := \begin{cases}
+    g & \text{if } f = 0, \\
+    f & \text{if } g = 0, \\
+    \phi(f, g) & \text{if } f \in U \text{ and } g \in U, \\
+    1 & \text{otherwise.}
+  \end{cases}
+\]
+The composability, endpoint, and identity axioms are immediate. For associativity, if
+any of $f, g, h$ equals $0$ both $(f \circ_\phi g) \circ_\phi h$ and
+$f \circ_\phi (g \circ_\phi h)$ reduce to the product of the remaining two; if
+$f, g, h \ne 0$, both $f \circ_\phi g$ and $g \circ_\phi h$ lie in $T$, so both triple
+products equal $1 \in T$. Since $\phi \mapsto C_\phi$ injects into one-object arrow
+tables, $t^{(n - 1 - t)^2} \le M(n)$ for all $1 \le t \le n - 1$ (with $t = n - 1$
+giving $1 \le M(n)$), so $F(n - 1) \le M(n)$. Each isomorphism class of one-object
+tables is an $S_n$-orbit of size at most $n!$, giving $M(n) \le n!\, m(n)$, and for
+$n \ge 1$ the left-zero monoid with identity $0$ witnesses $m(n) \ge 1$.
+\end{proof}
+
+Set $L_k := \log k$ and $\ell_k := \log\log k$. The explicit regime
+$\log k \ge 10^{24}$ implies $k \ge 10^{24}$, $\ell_k \le L_k / 5000$, and $L_k^p \le k$
+for every fixed $p \le 10$ via elementary series bounds on $\exp$.
+
+\begin{lemma}[Lower bound and shift inequality for $\log F$]\label{lem:peak}
+Let $k \in \N$ satisfy $\log k \ge 10^{24}$.
+\begin{enumerate}[label=(\arabic*),leftmargin=2em]
+\item (\emph{Second-order lower bound}) Setting $t_0 = \lfloor k / (2 L_k) \rfloor$,
+\[
+  \log F(k) \ge (k - t_0)^2 \log t_0
+  \ge k^2\!\left(L_k - \ell_k - \log 2 - \frac{1}{L_k}
+    + \frac{\ell_k + \log 2 - 1/2}{L_k} - \frac{2}{L_k^2}\right).
+\]
+Furthermore, the envelope $\Phi_k(x) := (k - x)^2 \log x$ on $[1, k]$ satisfies
+$\max_{x \in [1, k]} \Phi_k(x) \le \log F(k) + O(k)$, with maximizer in
+$[\tfrac{499}{1000} k / L_k, \tfrac{501}{1000} k / L_k]$.
+\item (\emph{Peak-shift inequality}) For every integer $K > k$ with $9 K \le 10 k$,
+\[
+  \log F(k) + \frac{99}{100}(K - k)(K + k) \log K \le \log F(K),
+\]
+and in particular $\log F(k) + \tfrac{9}{5}(K - k) K \log K \le \log F(K)$.
+\end{enumerate}
+\end{lemma}
+
+\begin{proof}
+For (1), $\log(1 - u) \ge -u - u^2$ for small $u > 0$ and
+$t_0 \ge \tfrac{k}{2 L_k}(1 - \tfrac{2 L_k}{k})$ yield
+$\log t_0 \ge L_k - \ell_k - \log 2 - 4 L_k / k$, while
+$(k - t_0)^2 \ge k^2 - k^2 / L_k + k^2 / (4 L_k^2) - 2 k$; multiplying and collecting
+terms gives the displayed estimate (with $\tfrac{2}{3} < \log 2 < \tfrac{7}{10}$ checked
+from $(14/15)^{15}$ and $e^{-1/15}$). Comparing any $x \in [1, k]$ with the nearest
+integer $t$ bounds $\Phi_k(x) - \log F(k)$ by $O(k)$.
+
+For (2), choose $t \in \{1, \dots, k\}$ maximizing $t^{(k - t)^2}$, so
+$\log F(k) = (k - t)^2 \log t$. Comparison with (1) forces
+$k / L_k^2 \le t \le k / 100$: if $t > k / 100$, then
+$(k - t)^2 \log t \le (99/100)^2 k^2 L_k < \tfrac{99}{100} k^2 L_k \le \log F(k)$, and
+if $t < k / L_k^2$, then $\log t \le L_k - 2 \ell_k$ again falls below (1). Using
+$k \ge \tfrac{9}{10} K$ and $\ell_k \le L_k / 5000$, we obtain
+$\log t \ge \tfrac{199}{200} \log K$ and $K + k - 2 t \ge \tfrac{199}{200}(K + k)$.
+Evaluating $F(K)$ at the same integer $t \in \{1, \dots, K\}$ gives
+\[
+  \log F(K) - \log F(k) \ge \bigl((K - t)^2 - (k - t)^2\bigr)\log t
+  = (K - k)(K + k - 2 t)\log t.
+\]
+Since $(199/200)^2 \ge \tfrac{99}{100}$ and $K + k \ge \tfrac{19}{10} K$ with
+$\tfrac{99}{100} \cdot \tfrac{19}{10} = \tfrac{1881}{1000} > \tfrac{9}{5}$, both shift
+bounds follow.
+\end{proof}
+
+Throughout Sections~\ref{sec:coarse}--\ref{sec:core} we also use two elementary
+estimates proved directly from series inequalities on $\exp$: the Hamming-ball bound
+$\log(\sum_{e = 0}^{e_0} \binom{N}{e} K^e) \le \log(e_0 + 1)
++ e_0(1 + \log(N / e_0) + \log K)$ for $1 \le e_0 \le N$ and $K \ge 2$ (along with the
+single-term form $\log(\binom{N}{e_0} K^{e_0}) \le e_0(1 + \log(N / e_0) + \log K)$ for
+$K \ge 1$), and the upper bound $\log(1 + u) \le u - u^2 / (2(1 + u))$ for $u \ge 0$.
+
+\section{Coarse block-cover bound and reduction to proper reducibles}\label{sec:coarse}
+
+Fix $n \in \N$, an identity set $E \subseteq [n]$ whose complement $A := E^c$ has size
+$m := |A|$ satisfying $\log m \ge 10^{24}$, and maps $\src, \tgt : [n] \to [n]$. Write
+$L_m := \log m$ and $\ell_m := \log\log m$. For $C \in \mathcal{T}(E, \src, \tgt)$ and
+$X, Y \subseteq A$, define the \emph{exterior block range} and the \emph{proper
+reducible set}
+\begin{align*}
+  \rng_E(C; X, Y) &:= \{z \in A \setminus Y : \exists x \in X,\ \exists y \in Y,\ x \circ_C y = z\}, \\
+  R(C) &:= \{z \in A : \exists x \in A \setminus \{z\},\ \exists y \in A \setminus \{z\},\ x \circ_C y = z\}.
+\end{align*}
+Here $\rng_E(C; X, Y)$ is disjoint from $Y$, one has $R(C^{\op}) = R(C)$, each
+$z \in R(C)$ admits strict witnesses $a_z, b_z \in A \setminus \{z\}$ with
+$a_z \circ_C b_z = z$,
+and by Lemma~\ref{lem:id}(4), whenever $(x, y) \in A \times A$ and $y \in M \subseteq A$,
+the entry $x \circ_C y$ lies in $\rng_E(C; \{x\}, M) \cup M$ together with $\{\src(x)\}$
+if $\tgt(x) = \src(y)$ or $\{\bot\}$ otherwise.
+
+\begin{lemma}[Witness-disjoint subset extraction]\label{lem:witness}
+Let $S$ be a finite set and let $f, g : S \to \Omega$ satisfy $f(z) \ne z$ and
+$g(z) \ne z$ for all $z \in S$. For every $w \in \N$ with $5 w \le |S|$, there exists
+$W \subseteq S$ of size $|W| = w$ such that $f(z) \notin W$ and $g(z) \notin W$ for all
+$z \in W$.
+\end{lemma}
+
+\begin{proof}
+Induct on $w$, with $W = \emptyset$ for $w = 0$. Suppose $5(w + 1) \le |S|$. For each
+$u \in S$, set
+$\deg(u) := |\{f(u), g(u)\} \cap S| + |\{z \in S : f(z) = u\}|
++ |\{z \in S : g(z) = u\}|$. Since $\sum_{u \in S} \deg(u) \le 4|S|$ and $S$ is
+nonempty, some $u \in S$ has $\deg(u) \le 4$. Removing $u$ together with its at most
+four in- and out-neighbors leaves $S' \subseteq S$ with $|S'| \ge |S| - 5 \ge 5 w$,
+$u, f(u), g(u) \notin S'$, and $f(z), g(z) \ne u$ for all $z \in S'$. Applying the
+induction hypothesis to $S'$ yields $W' \subseteq S'$ of size $w$, and
+$W := W' \cup \{u\}$ has the required property.
+\end{proof}
+
+\begin{lemma}[Greedy $s$-step block-range extraction]\label{lem:greedy}
+For any $C \in \mathcal{T}(E, \src, \tgt)$, subset $M \subseteq A$, and integer
+$s \ge 1$, there exists $X \subseteq A$ such that
+$|X| \cdot s \le |\rng_E(C; X, M)|$ and
+$|\rng_E(C; \{u\}, M) \setminus \rng_E(C; X, M)| < s$ for all $u \in A$.
+\end{lemma}
+
+\begin{proof}
+Beginning with $X = \emptyset$, adjoin an element $u \in A$ while some $u$ satisfies
+$|\rng_E(C; \{u\}, M) \setminus \rng_E(C; X, M)| \ge s$. Because
+$|\rng_E(C; X, M)| \le m$ grows by at least $s$ at each step, this halts after
+at most $\lfloor m / s \rfloor$ steps with both conclusions satisfied.
+\end{proof}
+
+\begin{lemma}[Associativity reconstruction]\label{lem:assoc-rec}
+Let $C_1, C_2 \in \mathcal{T}(E, \src, \tgt)$ and suppose $a, b, z \in A$ satisfy
+$a \circ_{C_1} b = a \circ_{C_2} b = z$. For any $u \in A$, if
+$b \circ_{C_1} u = b \circ_{C_2} u$ and either $b \circ_{C_1} u \notin A$ or
+$a \circ_{C_1} v = a \circ_{C_2} v$ for $v = b \circ_{C_1} u \in A$, then
+$z \circ_{C_1} u = z \circ_{C_2} u$.
+\end{lemma}
+
+\begin{proof}
+By associativity, $z \circ_{C_i} u = a \star_{C_i} (b \circ_{C_i} u)$. Write
+$\beta = b \circ_{C_1} u = b \circ_{C_2} u$. If $\beta = \bot$, both sides equal
+$\bot$; if $\beta = e \in E$, Lemma~\ref{lem:id}(2) determines $a \circ_{C_i} e$ from
+$E$ and $\tgt(a)$; if $\beta = v \in A$, the assumption gives
+$a \circ_{C_1} v = a \circ_{C_2} v$.
+\end{proof}
+
+\begin{proposition}[Block-cover bounds and elimination of $|R(C)| > 13 m / L_m$]\label{prop:coarse}
+Fix integers $L, s \ge 1$ and a balanced cover $A = \bigcup_{j = 0}^{L - 1} M_j$ with
+$|M_j| \le \lfloor m / L \rfloor + 1$. For each $C \in \mathcal{T}(E, \src, \tgt)$ and
+$j \in [L]$, choose $X_j(C) \subseteq A$ via Lemma~\ref{lem:greedy}, set
+$q(C) := \max_{j \in [L]} |\rng_E(C; X_j(C), M_j)|$, and write
+$q' := q + \lfloor m / L \rfloor + 1 + s$.
+\begin{enumerate}[label=(\arabic*),leftmargin=2em]
+\item (\emph{Border-free bound}) For each $q \le m$, the number of
+$C \in \mathcal{T}(E, \src, \tgt)$ with $q(C) = q$ is at most
+\[
+  L \cdot 2^m \cdot (m + 2)^{2 \lfloor q / s \rfloor m}
+    \cdot (m + 1)^{q L + s m L} \cdot (q')^{(m - q)^2}.
+\]
+\item (\emph{Witness-deflated bound}) For each $q, w \in \N$, the number of
+$C \in \mathcal{T}(E, \src, \tgt)$ with $q(C) = q$ and $|R(C)| \ge q + 5 w$ is at most
+\[
+  L \cdot 4^m \cdot (m + 2)^{2 \lfloor q / s \rfloor m}
+    \cdot (m + 1)^{q L + s m L + 2 w} \cdot (m + 2)^{2 q m}
+    \cdot (q')^{(m - q - w)(m - q)}.
+\]
+\item (\emph{Elimination of large $R(C)$}) Whenever $\log m \ge 10^{24}$,
+\[
+  \bigl|\{C \in \mathcal{T}(E, \src, \tgt) : |R(C)| > 13 m / L_m\}\bigr| \le F(m).
+\]
+\end{enumerate}
+\end{proposition}
+
+\begin{proof}
+Fix a maximizing index $j_0 \in [L]$ ($L$ choices), the set
+$X = X_{j_0}(C) \subseteq A$ ($2^m$ choices, with $|X| \le \lfloor q / s \rfloor$),
+all entries on $(X \times A) \cup (A \times X)$ (at most
+$(m + 2)^{2 \lfloor q / s \rfloor m}$ choices by Lemma~\ref{lem:id}(4)), the ranges
+$Y_j = \rng_E(C; X_j(C), M_j)$ of size at most $q$ (at most $(m + 1)^{q L}$ choices),
+and the residual sets $E_{u, j} = \rng_E(C; \{u\}, M_j) \setminus Y_j$ of size at most
+$s - 1$ (at most $(m + 1)^{s m L}$ choices). Set $Y_0 := Y_{j_0}$ ($|Y_0| = q$) and
+$U := A \setminus Y_0$ ($|U| = m - q$). For every $(u, v) \in A \times A$ with
+$v \in M_j$, the entry $u \circ_C v$ belongs to $Y_j \cup M_j \cup E_{u, j}$ plus the
+single known element $\src(u)$ or $\bot$, a fixed set of size at most
+$q + (\lfloor m / L \rfloor + 1) + (s - 1) + 1 = q'$.
+
+For (1), restricting $C$ to $U \times U$ gives at most $(q')^{(m - q)^2}$ choices and
+is injective on the fiber: since $Y_0 \cap M_{j_0} = \emptyset$, we have
+$M_{j_0} \subseteq U$, and every $y \in Y_0$ factors as $y = x_y \circ_C b_y$ with
+$x_y \in X$ and $b_y \in M_{j_0} \subseteq U$. Given agreement on $U \times U$ and
+$(X \times A) \cup (A \times X)$, Lemma~\ref{lem:assoc-rec} first determines
+$y \circ_C u = x_y \star_C (b_y \circ_C u)$ for $(y, u) \in Y_0 \times U$, giving
+agreement on $A \times U$, and its opposite-table dual then determines
+$a \circ_C y = (a \circ_C x_y) \star_C b_y$ for $(a, y) \in A \times Y_0$, giving
+agreement on $A \times A$ and hence equality by Lemma~\ref{lem:id}(2).
+
+For (2), $|R(C)| \ge q + 5 w$ gives $|R(C) \setminus Y_0| \ge 5 w$, so
+Lemma~\ref{lem:witness} extracts $W \subseteq R(C) \setminus Y_0 \subseteq U$ of size
+$w$ with strict witnesses $a_z, b_z \in A \setminus W$ for every $z \in W$. Recording
+$W$ ($2^m$ choices), the map $z \mapsto (a_z, b_z)$ (at most $(m + 1)^{2 w}$ choices),
+and the entries on $(Y_0 \times A) \cup (U \times Y_0)$ (at most $(m + 2)^{2 q m}$
+choices), the restriction to $(U \setminus W) \times U$ has at most
+$(q')^{(m - q - w)(m - q)}$ possibilities and fixes $(A \setminus W) \times A$; then
+Lemma~\ref{lem:assoc-rec} reconstructs $W \times U$ from $a_z, b_z \in A \setminus W$.
+
+For (3), take $L := \lceil L_m^3 \rceil$ and $s := \lceil L_m^2 \rceil$, so
+$q' \le q + 2 m / L_m^3$, $(q L + s m L)\log(m + 1) = O(m L_m^6) = o(m^2 / L_m^2)$,
+and $2 \lfloor q / s \rfloor m \log(m + 2) \le (2 + o(1)) q m / L_m$. We bound each
+slice $\mathcal{S}_q = \{C : |R(C)| > 13 m / L_m,\ q(C) = q\}$ by $F(m) / (m + 1)$. If
+$q \in [\tfrac{9}{20} m / L_m, \tfrac{11}{20} m / L_m]$, apply (2) with
+$w := \lceil \tfrac{12}{5} m / L_m \rceil$, noting $q + 5 w < 13 m / L_m < |R(C)|$: the
+border cost $2 q m \log(m + 2) \le (\tfrac{11}{10} + o(1)) m^2$ is outweighed by the
+saving $w(m - q)\log q' \ge (\tfrac{12}{5} - o(1)) m^2$, giving
+$\log|\mathcal{S}_q| \le \log F(m) - m^2$. If
+$q \notin [\tfrac{9}{20} m / L_m, \tfrac{11}{20} m / L_m]$, apply (1): writing
+$q = \alpha m / L_m$, for $\alpha \le 10$ the function $-2 \alpha + \log(2 \alpha)$
+lies below its maximum $-1$ (at $\alpha = 1/2$) by more than $4 \times 10^{-3}$,
+yielding a deficit exceeding $3 \times 10^{-3} m^2 / L_m$ against Lemma~\ref{lem:peak}(1),
+while for $q > 10 m / L_m$ the drop in $(m - q)^2$ dominates $\log q'$, giving
+$\log|\mathcal{S}_q| + \log(m + 1) \le \log F(m)$. Summing over $0 \le q \le m$
+completes the proof.
+\end{proof}
+
+\section{Dominant object, two-sided balls, and master border reduction}\label{sec:border}
+
+\subsection{Small proper-reducible sets and dominant object}\label{subsec:dom}
+
+\begin{proposition}[Reduction to the main reducible regime]\label{prop:dom}
+Say a subset $R \subseteq A$ lies in the \emph{main reducible regime}
+$\mathcal{R}_{\mathrm{main}}$ if $m / (100 L_m) \le |R| \le 13 m / L_m$ and more than
+$\tfrac{99}{100}|A \setminus R|^2$ pairs $(f, g) \in (A \setminus R)^2$ satisfy
+$\tgt(f) = \src(g)$. Every $R \in \mathcal{R}_{\mathrm{main}}$ is nonempty and admits a
+unique \emph{dominant identity} $e_0 \in E$ satisfying
+$|I_{00}(R, e_0)| > \tfrac{98}{100}|A \setminus R|$, where
+$I_{00}(R, e) := \{f \in A \setminus R : \src(f) = \tgt(f) = e\}$. Moreover,
+\[
+  \bigl|\{C \in \mathcal{T}(E, \src, \tgt) :
+    |R(C)| \le 13 m / L_m \text{ and } R(C) \notin \mathcal{R}_{\mathrm{main}}\}\bigr|
+  \le F(m).
+\]
+\end{proposition}
+
+\begin{proof}
+Set $t = |R|$, $I = A \setminus R$, $u = |I| = m - t$, and
+$\mathcal{P}_{\mathrm{comp}} = \{(f, g) \in I^2 : \tgt(f) = \src(g)\}$. Writing
+$a_e = |\{f \in I : \tgt(f) = e\}|$ and $b_e = |\{g \in I : \src(g) = e\}|$, we have
+$\sum_e a_e = \sum_e b_e = u$ and $|\mathcal{P}_{\mathrm{comp}}| = \sum_e a_e b_e$. If
+$|\mathcal{P}_{\mathrm{comp}}| > \tfrac{99}{100} u^2$, then $u \ge 1$, and since
+$\sum_e a_e b_e \le (\max_e b_e) u$ and $\sum_e a_e b_e \le (\max_e a_e) u$, there
+exist $e_0, e_1 \in E$ with $b_{e_0} > \tfrac{99}{100} u$ and
+$a_{e_1} > \tfrac{99}{100} u$. Necessarily $e_0 = e_1$ (otherwise
+$a_{e_0} \le u - a_{e_1} < \tfrac{1}{100} u$, whence
+$\sum_e a_e b_e \le a_{e_0} b_{e_0} + u(u - b_{e_0}) < \tfrac{2}{100} u^2$), so
+$|I_{00}(R, e_0)| \ge a_{e_0} + b_{e_0} - u > \tfrac{98}{100} u$. Uniqueness of $e_0$
+is immediate since the sets $I_{00}(R, e)$ are pairwise disjoint subsets of $I$.
+
+To bound tables with $|R(C)| \le 13 m / L_m$ and $R(C) \notin \mathcal{R}_{\mathrm{main}}$,
+fiber over $R = R(C) \subseteq A$ (at most $2^m$ choices). If $t < m / (100 L_m)$, each
+entry of $A \times A$ lies in $R \cup \{x, y, \src(x)\}$ when $\tgt(x) = \src(y)$ and
+is $\bot$ otherwise (at most $t + 3$ choices), giving $(t + 3)^{m^2}$ tables; since
+$\log 100 > \log 2 + 3$, one has $m^2 \log(t + 3) \le \log F(m) - \tfrac{1}{2} m^2$. If
+$m / (100 L_m) \le t \le 13 m / L_m$ and
+$|\mathcal{P}_{\mathrm{comp}}| \le \tfrac{99}{100} u^2$, every pair in
+$I^2 \setminus \mathcal{P}_{\mathrm{comp}}$ is forced to $\bot$, leaving at most
+$\tfrac{99}{100} u^2 + 2 t m$ cells with at most $t + 3$ choices each; taking
+logarithms yields at most $\tfrac{992}{1000} m^2 L_m \le \log F(m) - \tfrac{1}{200} m^2 L_m$.
+Multiplying by $2^m$ stays below $F(m)$.
+\end{proof}
+
+For $R \in \mathcal{R}_{\mathrm{main}}$ with dominant identity $e_0$, every pair
+$x, y \in I_{00} := I_{00}(R, e_0)$ is composable ($\tgt(x) = e_0 = \src(y)$), and by
+definition of $R(C)$ and Lemma~\ref{lem:id}(4) its product lies in
+$R \cup T_{\mathrm{std}}(e_0; x, y)$, where the \emph{standard tail}
+$T_{\mathrm{std}}(e_0; x, y) := \{e_0, x, y\}$ has size at most $3$. Any product with
+one factor in $R$ and one in $A$ cannot yield an irreducible morphism in $I$ and
+therefore belongs to $R \cup \{\src(f)\}$ or $\{\bot\}$, of size at most $t + 2$.
+
+\subsection{Two-sided Hamming balls, separating tuples, and sticky sets}\label{subsec:balls}
+Fix $R \in \mathcal{R}_{\mathrm{main}}$ of size $t = |R|$, with $I = A \setminus R$,
+$u = |I| = m - t$, dominant identity $e_0$, and $I_{00} = I_{00}(R, e_0)$ of size
+$i_0 = |I_{00}| > \tfrac{98}{100} u \ge \tfrac{97}{100} m$. Note that
+$R \in \mathcal{R}_{\mathrm{main}}$ is preserved upon swapping $\src \leftrightarrow \tgt$.
+Given $C \in \mathcal{T}(E, \src, \tgt)$ with $R(C) = R$, we attach the following
+invariants:
+\begin{itemize}[leftmargin=1.8em]
+\item \emph{Close balls and canonical core $K_0$.} Elements $z_1, z_2 \in R$ are
+\emph{left-close} if $10^5\,|\{x \in I_{00} : x \circ_C z_1 \ne x \circ_C z_2\}| < m$,
+and \emph{right-close} if
+$10^5\,|\{w \in I_{00} : z_1 \circ_C w \ne z_2 \circ_C w\}| < m$. Let
+$B_C(z_0) \subseteq R$ consist of all $z \in R$ that are both left-close and
+right-close to $z_0$ (so $z_0 \in B_C(z_0)$), select a center $z_* \in R$ maximizing
+$|B_C(z_0)|$, and put $K_0(C) := B_C(z_*)$ and $k_0 := |K_0(C)| \ge 1$.
+\item \emph{Outlier partition.} Set $d := t - k_0$ and partition
+$R \setminus K_0 = D_{1,L} \sqcup D_{1,R} \sqcup D_2$ into elements $D_{1,L}$ that are
+right-close but not left-close to $z_*$ (size $d_{1,L}$), elements $D_{1,R}$ that are
+left-close but not right-close to $z_*$ (size $d_{1,R}$), and elements $D_2$ that are
+neither left-close nor right-close to $z_*$ (size $d_2 = d - d_{1,L} - d_{1,R}$).
+\item \emph{Pluralities and exception counts.} For each $x \in I_{00}$ let $g_L(x)$ be
+a most frequent value of $z \mapsto x \circ_C z$ on $K_0$, for each $w \in I_{00}$ let
+$g_R(w)$ be a most frequent value of $z \mapsto z \circ_C w$ on $K_0$, and set
+\[
+  e_L := \bigl|\{(x, z) \in I_{00} \times K_0 : x \circ_C z \ne g_L(x)\}\bigr|, \qquad
+  e_R := \bigl|\{(z, w) \in K_0 \times I_{00} : z \circ_C w \ne g_R(w)\}\bigr|.
+\]
+Closeness to $z_*$ yields $10^5 e_L \le 3 m k_0$ and $10^5 e_R \le 3 m k_0$, together
+with at most $3 d_{1,R} m / 10^5$ disagreements with $z_*$ on $I_{00} \times D_{1,R}$
+and at most $3 d_{1,L} m / 10^5$ on $D_{1,L} \times I_{00}$.
+\item \emph{Sticky sets.} Define $S_L(C), S_R(C) \subseteq I_{00}$ of sizes
+$a_L := |S_L(C)|$ and $a_R := |S_R(C)|$ by
+\begin{align*}
+  S_L(C) &:= \bigl\{y \in I_{00} :
+    2 \times 10^5\,|\{x \in I_{00} : x \circ_C y = y\}| \ge m
+    \text{ or } 2\,|\{x \in I_{00} : x \circ_C y = x\}| \ge m\bigr\}, \\
+  S_R(C) &:= \bigl\{w \in I_{00} :
+    2 \times 10^5\,|\{y \in I_{00} : w \circ_C y = w\}| \ge m
+    \text{ or } 2\,|\{y \in I_{00} : w \circ_C y = y\}| \ge m\bigr\},
+\end{align*}
+so that $S_L(C^{\op}) = S_R(C)$ and $S_R(C^{\op}) = S_L(C)$. The first clause controls
+self-fixation at scale $m / (2 \times 10^5)$, while the second absorbs approximate
+right and left units on $I_{00}$. The eight-tuple
+$\iota(C) = (k_0, d_{1,L}, d_{1,R}, d_2, e_L, e_R, a_L, a_R)$ satisfies
+$k_0 + d = t \le m$ and $e_L, e_R \le m^2$, taking at most $(m + 1)^{10}$ values for
+fixed $(m, t)$.
+\end{itemize}
+
+\begin{lemma}[Two-sided non-fixing separating tuples]\label{lem:sep}
+Set $q_0 := 0$ if $d = 0$ and $q_0 := \lceil 8 \times 10^5 L_m \rceil$ if $d \ge 1$.
+For every $C \in \mathcal{T}(E, \src, \tgt)$ with $R(C) = R$ and $d \ge 1$, there exist
+$s_L, s_R : [q_0] \to I_{00}$ such that:
+\begin{enumerate}[label=(\arabic*),leftmargin=2em]
+\item for every $y \in I_{00} \setminus S_L(C)$ and every non-left-close pair
+$z_1, z_2 \in R$, some $i \in [q_0]$ satisfies $s_L(i) \circ_C y \ne y$ and
+$s_L(i) \circ_C z_1 \ne s_L(i) \circ_C z_2$;
+\item for every $w \in I_{00} \setminus S_R(C)$ and every non-right-close pair
+$z_1, z_2 \in R$, some $i \in [q_0]$ satisfies $w \circ_C s_R(i) \ne w$ and
+$z_1 \circ_C s_R(i) \ne z_2 \circ_C s_R(i)$.
+\end{enumerate}
+Consequently, for any $(y, w) \in (I_{00} \setminus S_L(C)) \times
+(I_{00} \setminus S_R(C))$ and any $\sigma_L, \sigma_R : [q_0] \to [n] \cup \{\bot\}$,
+the set of $z \in R$ satisfying $s_L(i) \circ_C z = \sigma_L(i)$ whenever
+$s_L(i) \circ_C y \ne y$ and $z \circ_C s_R(i) = \sigma_R(i)$ whenever
+$w \circ_C s_R(i) \ne w$ lies in $B_C(z_0)$ for any element $z_0$ it contains, and
+hence has size at most $k_0$.
+\end{lemma}
+
+\begin{proof}
+Sample $s_L : [q_0] \to I_{00}$ uniformly. For $y \in I_{00} \setminus S_L(C)$ and
+non-left-close $z_1, z_2 \in R$, at least $m / 10^5$ elements $x \in I_{00}$ separate
+$z_1, z_2$ and fewer than $m / (2 \times 10^5)$ satisfy $x \circ_C y = y$, leaving at
+least $m / (2 \times 10^5) \ge i_0 / (2 \times 10^5)$ good elements $x \in I_{00}$. All
+$q_0$ coordinates miss this set with probability at most
+$(1 - 5 \times 10^{-6})^{q_0} \le \exp(-5 \times 10^{-6} q_0) \le m^{-4}$. Summing over
+the at most $i_0 t^2 \le m^3 < m^4$ triples proves (1), and applying (1) to $C^{\op}$
+proves (2). Any two elements $z_0, z$ of the constrained set are both left-close and
+right-close by (1) and (2), so $z \in B_C(z_0)$ and the set has size at most
+$|B_C(z_0)| \le k_0$.
+\end{proof}
+
+\subsection{Master border reduction and missing-value reconstruction}\label{subsec:master}
+For a finite set $U$, write $\off(U) := \{(x, y) \in U \times U : x \ne y\}$, so
+$|\off(U)| = |U|(|U| - 1)$, and set $h_m := \lfloor m / (2 \times 10^5) \rfloor$.
+
+\begin{theorem}[Master border reduction]\label{thm:master}
+Fix $R \in \mathcal{R}_{\mathrm{main}}$, its dominant identity $e_0$, a stratum index
+$\iota$, a subset $\mathcal{S} \subseteq \{C \in \mathcal{T}(E, \src, \tgt) :
+R(C) = R,\ \iota(C) = \iota\}$, and bounds $B_{g,L}, B_{g,R} \ge 0$ on the numbers of
+restricted plurality maps $g_L|_{I_{00}}$ and $g_R|_{I_{00}}$ realized on any
+single-$K_0$ slice of $\mathcal{S}$. Set $w_* := \lfloor d_2 / 5 \rfloor$,
+$E_{1,R} := \lfloor 3 d_{1,R} m / 10^5 \rfloor$,
+$E_{1,L} := \lfloor 3 d_{1,L} m / 10^5 \rfloor$, and
+$\HB(N, E_0, K) := (E_0 + 1)\binom{N}{E_0} K^{E_0}$. Define the border factor
+\begin{align*}
+  \mathcal{B}(\iota, p_{\mathrm{sty}}, p_{\mathrm{pre}}, B_{g,L}, B_{g,R})
+  &:= 32^t \cdot 4^{i_0} \cdot (m + 1)^{2 w_* + 2 q_0} \cdot (t + 2)^{N_{\mathrm{dir}}}
+    \cdot B_{g,L} B_{g,R} \\
+  &\quad \times \HB(i_0 d_{1,R}, E_{1,R}, t + 2)\,\HB(d_{1,L} i_0, E_{1,L}, t + 2) \\
+  &\quad \times \binom{i_0 k_0}{e_L}(t + 2)^{e_L}
+    \binom{k_0 i_0}{e_R}(t + 2)^{e_R} \cdot (t + 2)^{u^2 - i_0^2} \\
+  &\quad \times \bigl(2^{i_0 + 1}(t + 3)^{i_0 - h_m}\bigr)^{a_L}
+    (t + 3)^{N_{\mathrm{pre}}} \\
+  &\quad \times
+    \bigl(2^{i_0 - a_L + 1}(t + 3)^{i_0 - a_L - \lfloor h_m / 2 \rfloor}\bigr)^{p_{\mathrm{sty}} - a_L},
+\end{align*}
+where $N_{\mathrm{dir}}$ counts the direct border cells on $(I \setminus I_{00}) \times R$,
+$(R \setminus (K_0 \cup D_{1,L} \cup W_*)) \times I_{00}$,
+$I_{00} \times (R \setminus (K_0 \cup D_{1,R}))$,
+$(R \setminus W_*) \times (I \setminus I_{00})$,
+$((R \setminus K_0) \cup \mathrm{wit}(W_*)) \times R$, and the diagonal of
+$I_{\mathrm{mid}}$, while
+$N_{\mathrm{pre}} = (i_0 - p_{\mathrm{sty}})^2 - (i_0 - p_{\mathrm{sty}} - p_{\mathrm{pre}})^2$
+(taking the second sticky exponent without $-\lfloor h_m / 2 \rfloor$ when
+$a_L > h_m / 2$). Suppose that every nonempty border fiber
+$\mathcal{S}_{\mathrm{fib}} \subseteq \mathcal{S}$---on which $K_0$, $S_L$, $S_R$,
+$I_{\mathrm{mid}} \subseteq I_{00} \setminus (S_L \cup S_R)$ with
+$p_{\mathrm{sty}} = |S_L \cup S_R|$ and
+$p_{\mathrm{pre}} = |(I_{00} \setminus (S_L \cup S_R)) \setminus I_{\mathrm{mid}}|
+\le 2 q_0 + 2 d_2$, and all entries of
+$(A \times A) \setminus (\off(I_{\mathrm{mid}}) \cup (K_0 \times R))$ are fixed, and
+every $(y, w) \in \off(I_{\mathrm{mid}})$ has its $R$-values confined to a fixed fiber
+$F(y, w) \subseteq R$ of size at most $k_0$---satisfies
+$\mathcal{B} \cdot |\mathcal{S}_{\mathrm{fib}}| \le B_{\mathrm{full}}$. Then
+$|\mathcal{S}| \le B_{\mathrm{full}}$.
+\end{theorem}
+
+\begin{proof}
+Lemma~\ref{lem:witness} extracts a witness-disjoint subset $W_* \subseteq D_2$ of size
+$w_* = \lfloor d_2 / 5 \rfloor$ with strict witnesses $a_z, b_z \in A \setminus W_*$
+for all $z \in W_*$. We fiber $\mathcal{S}$ sequentially over: (i) the subsets
+$K_0, D_{1,L}, D_{1,R}, D_2, W_* \subseteq R$ ($32^t$); (ii) the witness map
+$W_* \to (A \setminus W_*)^2$, separating tuples $s_L, s_R : [q_0] \to I_{00}$ from
+Lemma~\ref{lem:sep}, and sticky sets $S_L, S_R \subseteq I_{00}$ (at most
+$(m + 1)^{2 w_* + 2 q_0} \cdot 4^{i_0}$ choices), setting
+$I_{\mathrm{ns}} := I_{00} \setminus (S_L \cup S_R)$ and
+$I_{\mathrm{mid}} := I_{\mathrm{ns}} \setminus (\im(s_L) \cup \im(s_R)
+\cup \{a_z, b_z : z \in W_*\})$ so that
+$p_{\mathrm{pre}} \le 2 q_0 + 2 w_* \le 2 q_0 + 2 d_2$; (iii) the direct border cells
+($(t + 2)^{N_{\mathrm{dir}}}$); (iv) the plurality maps $g_L|_{I_{00}}, g_R|_{I_{00}}$
+($B_{g,L} B_{g,R}$); (v) the Hamming balls on $I_{00} \times D_{1,R}$ and
+$D_{1,L} \times I_{00}$ around $z_*$ and the Hamming spheres on $I_{00} \times K_0$ and
+$K_0 \times I_{00}$ around $g_L, g_R$; (vi) non-dominant cells
+$I^2 \setminus I_{00}^2$ ($(t + 2)^{u^2 - i_0^2}$); and (vii) sticky columns
+$I_{00} \times S_L$ (recording the fixed subset of size at least $h_m$ in either
+disjunct of $S_L$), sticky rows $(S_R \setminus S_L) \times (I_{00} \setminus S_L)$
+(fixing at least $h_m - a_L \ge \lfloor h_m / 2 \rfloor$ entries when $a_L \le h_m / 2$),
+and pre-decoded rows and columns $I_{\mathrm{ns}}^2 \setminus I_{\mathrm{mid}}^2$
+($(t + 3)^{N_{\mathrm{pre}}}$).
+
+On each fiber $\mathcal{S}_{\mathrm{fib}}$, because $a_z, b_z \notin I_{\mathrm{mid}}$,
+all entries needed to evaluate $z \circ_C u = a_z \star_C (b_z \circ_C u)$ for
+$(z, u) \in W_* \times I$ are fixed, so Lemma~\ref{lem:assoc-rec} fixes all of
+$R \times I$. For $d = 0$, set $F(y, w) := R$ ($|R| = k_0$). For $d \ge 1$ and
+$(y, w) \in \off(I_{\mathrm{mid}})$, if $y \circ_C w = z \in R$, then whenever
+$v := s_L(i) \circ_C y \ne y$ the value $v \in R \cup \{e_0, s_L(i)\}$ is fixed and
+outside $I_{\mathrm{mid}}$, so $s_L(i) \circ_C z = v \star_C w$ is fixed across
+$\mathcal{S}_{\mathrm{fib}}$; symmetrically $z \circ_C s_R(i)$ is fixed whenever
+$w \circ_C s_R(i) \ne w$. Since $y \notin S_L$ and $w \notin S_R$, Lemma~\ref{lem:sep}
+confines $z$ to a fiber-invariant subset $F(y, w) \subseteq R$ of size at most $k_0$.
+\end{proof}
+
+\begin{lemma}[Missing-value reconstruction of $K_0 \times R$]\label{lem:missing}
+Let $\mathcal{S}_{\mathrm{fib}}$ be a border fiber as in Theorem~\ref{thm:master}, let
+$D \subseteq \off(I_{\mathrm{mid}})$, and for $C \in \mathcal{S}_{\mathrm{fib}}$ set
+$U_D(C) := \{z \in K_0 : \forall (y, w) \in D,\ y \circ_C w \ne z\}$. If
+$C_1, C_2 \in \mathcal{S}_{\mathrm{fib}}$ satisfy $U_D(C_1) = U_D(C_2) =: U$ and agree
+on $\off(I_{\mathrm{mid}}) \cup (U \times R)$, then $C_1 = C_2$. Moreover, for any
+$c \in \{0, 1, 2, 3\}$ and any $D \subseteq \off(I_{\mathrm{mid}})$ with
+$|D| \ge \tfrac{1}{5} m^2$, whenever $t \le 13 m / L_m$ and
+$k_0 \le \tfrac{31}{50} m / L_m$,
+\[
+  \sum_{U \subseteq K_0} (t + 2)^{|U| t}
+    \prod_{p \in D} \bigl(|F(p) \setminus U| + c\bigr)
+  \le 2^m \exp(26 d m)\,(k_0 + c)^{|D|}.
+\]
+\end{lemma}
+
+\begin{proof}
+Each $z \in K_0 \setminus U$ equals $y \circ_{C_1} w = y \circ_{C_2} w$ for some
+$(y, w) \in D$. For every $r \in R$, $(w, r) \in I \times R$ is fixed on
+$\mathcal{S}_{\mathrm{fib}}$ and $w \circ_{C_i} r \notin I_{\mathrm{mid}}$, so
+$z \circ_{C_i} r = y \star_{C_i} (w \circ_{C_i} r)$ agrees for $C_1, C_2$, giving
+$C_1 = C_2$ by Lemma~\ref{lem:id}(2). For the sum, let $s = |U|$. Since
+$|F(p)| \le k_0$ and $|R \setminus K_0| = d$, we have
+$|F(p) \setminus U| \le \min(k_0, k_0 - s + d)$. If $s \le 2 d$, then
+$(t + 2)^{s t} \le \exp(26 d m)$ (as $t \log(t + 2) \le 13 m$) and
+$|F(p) \setminus U| + c \le k_0 + c$. If $s > 2 d$, then $k_0 - s + d \le k_0 - s / 2$,
+so $(|F(p) \setminus U| + c)/(k_0 + c) \le \exp(-s / (2(k_0 + 3)))$; multiplying over
+$|D| \ge \tfrac{1}{5} m^2$ yields $\exp(-\tfrac{1}{7} s m L_m)$, which dominates
+$(t + 2)^{s t} \le \exp(13 s m)$, and summing over $U \subseteq K_0$ introduces at most
+$2^{k_0} \le 2^m$.
+\end{proof}
+
+\subsection{Universal border estimate and non-core elimination}\label{subsec:regimes}
+Define the critical window
+$\mathcal{W}_m := \{k_0 \in \N : \tfrac{2}{5} m / L_m \le k_0 \le \tfrac{31}{50} m / L_m\}$.
+For $k_0 \in \mathcal{W}_m$, taking the coarse plurality bounds
+$B_{g,L} = B_{g,R} = (t + 3)^{i_0}$ (as $g_L(x) \in R \cup \{e_0, x, \bot\}$ has at most
+$t + 3$ values uniformly in $n$) and setting
+$a_0 := |I_{\mathrm{mid}}| = i_0 - p_{\mathrm{sty}} - p_{\mathrm{pre}}$, bounding each
+factor of $\log \mathcal{B}$ against $\log F(m)$ gives
+\begin{align*}
+  \log \mathcal{B} + a_0(a_0 - 1)\log(k_0 + 3)
+  &\le \log F(m) - \frac{1}{8}\, d m L_m - 10^{-12}(a_L + a_R) m L_m \\
+  &\quad + \log\!\left(\binom{i_0 k_0}{e_L}(t + 2)^{e_L}\right)
+    + \log\!\left(\binom{k_0 i_0}{e_R}(t + 2)^{e_R}\right) + 8 m L_m.
+\end{align*}
+Here each unit of $d_{1,L}$ or $d_{1,R}$ saves $(1 - o(1)) m L_m$ from its close side
+against at most $\tfrac{1}{100} m L_m$ Hamming-ball entropy, each unit of $d_2$ saves
+$\tfrac{1}{5} m L_m$ via $W_*$, sticky fixation at scale $h_m$ contributes
+$-10^{-12}(a_L + a_R) m L_m$, and $+8 m L_m$ absorbs $2 i_0 \log(t + 3)$ from
+$g_L, g_R$, the $3 m$ ratio $(k_0 + 3)^{a_0(a_0 - 1)} / k_0^{a_0(a_0 - 1)}$, and the
+pre-decoding mismatch $2 p_{\mathrm{pre}} i_0 \log((t + 3)/(k_0 + 3))$ (which vanishes
+when $d = 0$).
+
+\begin{proposition}[Elimination of off-window, large-defect, and high-exception strata]\label{prop:regimes}
+Assume $\log m \ge 10^{24}$ and restrict to $C \in \mathcal{T}(E, \src, \tgt)$ with
+$R(C) \in \mathcal{R}_{\mathrm{main}}$.
+\begin{enumerate}[label=(\arabic*),leftmargin=2em]
+\item (\emph{Regime~C}) The number of tables with $k_0 \notin \mathcal{W}_m$ is at most
+$F(m)$.
+\item (\emph{Regime~D}) The number of tables with $k_0 \in \mathcal{W}_m$,
+$e_L, e_R \le m / 20$, and either $d \ge 100$ or $a_L + a_R \ge 10^{14}$ is at most
+$F(m)$.
+\item (\emph{Regime~E}) The number of tables with $k_0 \in \mathcal{W}_m$ and
+$\max(e_L, e_R) > m / 20$ is at most $2 F(m)$.
+\end{enumerate}
+\end{proposition}
+
+\begin{proof}
+For (1), the direct fiber bound $|\mathcal{S}_{\mathrm{fib}}| \le (t + 2)^{k_0 t}
+(k_0 + 3)^{a_0(a_0 - 1)}$ suffices: for $k_0 \notin \mathcal{W}_m$, separation from the
+peak $\tfrac{1}{2} m / L_m$ pushes $(m - k_0)^2 \log k_0$ below $\log F(m)$ by at least
+$\tfrac{1}{200} m^2$, dominating both the exception entropy (at most
+$\tfrac{1}{1000} m^2$ since $e_L, e_R \le 3 \times 10^{-5} m k_0$) and
+$k_0 t \log(t + 2) = O(m^2 / L_m)$ across all $k_0 \le 13 m / L_m$.
+
+For (2) and (3), by $C \mapsto C^{\op}$ duality (which swaps $e_L \leftrightarrow e_R$
+and preserves $k_0, d, a_L + a_R$) it suffices in (3) to bound the half $e_L > m / 20$
+and $e_R \le e_L$ by $F(m)$. Set $e_* := \max(e_L, m / 20)$; in both regimes the two
+Hamming-sphere log-factors plus a $10 m L_m$ border and stratum-sum allowance total at
+most $205 e_* L_m$ (for $e_L > m / 20$, each sphere is at most $2.01 e_L L_m$; for
+$e_L, e_R \le m / 20$, each sphere is at most $0.11 m L_m$, giving
+$10.22 m L_m < 205 (m / 20) L_m$).
+
+If $a_L + a_R \ge m / 10$, the sticky saving $10^{-13} m^2 L_m \ge 2 m^2$ closes the
+stratum at once. Otherwise $a_0 \ge \tfrac{17}{20} m$ and
+$|\off(I_{\mathrm{mid}})| \ge \tfrac{7}{10} m^2$, so Lemma~\ref{lem:missing} applies.
+Whenever $d \ge 1800 e_* / m$ or $10^{-12}(a_L + a_R) m \ge 210 e_*$, either
+$\tfrac{1}{8} d m L_m \ge 225 e_* L_m$ (absorbing $26 d m$) or
+$10^{-12}(a_L + a_R) m L_m \ge 210 e_* L_m$ exceeds $205 e_* L_m$; this disposes of all
+of Regime~D, where $1800 e_* / m = 90 \le 100$ and
+$210 e_* = 10.5 m < 10^{-12} \cdot 10^{14} m$.
+
+There remains Regime~E with $e_L > m / 20$, $d < 1800 e_L / m$, and
+$10^{-12}(a_L + a_R) m < 210 e_L$. For $a \in I_{00}$ put
+$\exc(a) := |\{z \in K_0 : a \circ_C z \ne g_L(a)\}|$, and partition $I_{00}$ into
+dirty rows $A_{\mathrm{dirty}} := \{a \in I_{00} : 3\,\exc(a) > k_0\}$ and clean rows
+$I_{\mathrm{cl}} := I_{00} \setminus A_{\mathrm{dirty}}$.
+\begin{itemize}[leftmargin=1.8em]
+\item If $\sum_{a \in I_{\mathrm{cl}}} \exc(a) \ge e_L / 2$, sampling a uniform tuple
+$s_1 : [10^4] \to I_{\mathrm{cl}}$ (using $|I_{\mathrm{cl}}| \ge m / 2$ and column
+disagreements at most $3 \times 10^{-5} m$) yields a tuple with
+$|\{z \in K_0 : \forall i,\ s_1(i) \circ_C z = g_L(s_1(i))\}| \le k_0 - \Delta$ where
+$\Delta := \lceil 3000 e_L / m \rceil$. Peeling the at most $10^4$ rows and columns of
+$\im(s_1) \cap I_{\mathrm{mid}}$, every pair in
+$\off(I_{\mathrm{mid}} \setminus \im(s_1))$ has at most $k_0 - \Delta$ permitted values
+in $K_0$ (via $\exc(s_1(i)) + 1 \le k_0 / 3 + 1$ if $s_1(i) \circ_C y = y$, plurality
+$\le k_0 / 2$ if $(s_1(i) \circ_C y) \star_C w \ne g_L(s_1(i))$, and the survivor bound
+otherwise) and thus at most $k_0 - \Delta + d \le k_0 - 1200 e_L / m$ values in $R$,
+saving at least $1200 e_L L_m > 205 e_L L_m$ via Lemma~\ref{lem:missing}.
+\item If $\sum_{a \in A_{\mathrm{dirty}}} \exc(a) > e_L / 2$, then
+$|A_{\mathrm{dirty}}| \ge e_L / (2 k_0) \ge \tfrac{1}{2} e_L L_m / m$, so
+$10^{-12} a_R m < 210 e_L$ and $L_m \ge 10^{24}$ imply
+$A_{\mathrm{dirty}} \not\subseteq S_R$. Hence some $a_* \in A_{\mathrm{dirty}}$ fixes
+at most $\tfrac{2}{3} a_0$ elements of $I_{\mathrm{mid}}$ on the left. Recording $a_*$
+and peeling its row and column, on at least $\tfrac{1}{5} m^2$ pairs
+$(y, w) \in \off(I_{\mathrm{mid}} \setminus \{a_*\})$ one has $a_* \circ_C y \ne y$,
+pinning $a_* \circ_C z$ to a single value (multiplicity at most
+$k_0 - \exc(a_*) < \tfrac{2}{3} k_0$ in $K_0$). Since $d \le \tfrac{6}{100} k_0$, each
+such cell drops to at most $\tfrac{4}{5}(k_0 + 3)$ options, saving more than
+$\tfrac{1}{30} m^2 \gg 205 e_L L_m$. \qedhere
+\end{itemize}
+\end{proof}
+
+\section{Sharp core analysis and the categorical KRS bound}\label{sec:core}
+
+\subsection{Core strata and the almost-constant majority dichotomy}\label{subsec:ac}
+Call $C \in \mathcal{T}(E, \src, \tgt)$ a \emph{core table} if
+$R(C) \in \mathcal{R}_{\mathrm{main}}$ and its stratum invariants satisfy
+\[
+  k_0 \in \mathcal{W}_m, \qquad e_L \le \frac{m}{20}, \qquad e_R \le \frac{m}{20},
+  \qquad d < 100, \qquad a_L + a_R < 10^{14}.
+\]
+By Propositions~\ref{prop:coarse}, \ref{prop:dom}, and~\ref{prop:regimes}, non-core
+tables contribute at most $6 F(m)$. The core condition is $C^{\op}$-invariant, and on
+every core border fiber one has $a_0 \ge \tfrac{96}{100} m$ and
+\[
+  \log \mathcal{B}(\iota, p_{\mathrm{sty}}, p_{\mathrm{pre}}, B_{g,L}, B_{g,R})
+    + a_0(a_0 - 1)\log k_0
+  \le \log F(m) + \log B_{g,L} + \log B_{g,R} + \frac{23}{100}\, m L_m.
+\]
+Call $g_L$ \emph{almost constant} on $I_{00}$ if
+$|\{x \in I_{00} : g_L(x) \ne c_L\}| \le \lfloor m / 500 \rfloor$ for some
+$c_L \in [n] \cup \{\bot\}$, and define almost-constancy of $g_R$ analogously.
+
+\begin{proposition}[Almost-constant majority dichotomy]\label{prop:ac}
+Assume $\log m \ge 10^{24}$.
+\begin{enumerate}[label=(\arabic*),leftmargin=2em]
+\item The number of core tables in $\mathcal{T}(E, \src, \tgt)$ for which $g_L$ or
+$g_R$ is not almost constant is at most $2 F(m)$.
+\item On any single-$K_0$ slice with $R(C) = R$ where $g_L$ (respectively $g_R$) is
+almost constant, the number of realized maps $g_L|_{I_{00}}$ (respectively
+$g_R|_{I_{00}}$) is at most
+\[
+  B_{\mathrm{ac}}(m, t, i_0) := (m + 2)\bigl(\lfloor m / 500 \rfloor + 1\bigr)
+    \!\left(\frac{e\, i_0 (t + 3)}{\lfloor m / 500 \rfloor}\right)^{\lfloor m / 500 \rfloor}
+  \le \exp\!\left(\frac{3}{1000}\, m L_m\right).
+\]
+\end{enumerate}
+\end{proposition}
+
+\begin{proof}
+For (2), every value $g_L(x)$ lies in $A \cup \{e_0, \bot\}$ of size $m + 2$
+(independent of $n$). Selecting $c_L$, the deviation count
+$s \le E_0 := \lfloor m / 500 \rfloor$, the deviating subset of $I_{00}$, and the
+deviating values in $R \cup \{e_0, x, \bot\}$ (size at most $t + 3$) yields at most
+$B_{\mathrm{ac}}(m, t, i_0)$ maps; using $t + 3 \le m$ and $i_0 \le m$, its logarithm
+is at most $E_0(1 + \log 500 + L_m) + 3 L_m \le \tfrac{3}{1000} m L_m$.
+
+For (1), by $C^{\op}$-duality it suffices to bound core tables with $g_L$ not almost
+constant by $F(m)$, using $B_{g,L} = B_{g,R} = (t + 3)^{i_0}$ (so saving $12 m L_m$ in
+$\log|\mathcal{S}_{\mathrm{fib}}|$ suffices). Fix a core border fiber
+$\mathcal{S}_{\mathrm{fib}}$, on which $g_L, g_R$,
+$\exc_L(x) = \{z \in K_0 : x \circ_C z \ne g_L(x)\}$, and
+$\exc_R(w) = \{z \in K_0 : z \circ_C w \ne g_R(w)\}$ are fixed, and let $c_R$ be a
+plurality of $g_R$ on $I_{00}$. Since $|\{x \in I_{00} : g_L(x) \ne c_R\}|
+> \lfloor m / 500 \rfloor$ and at most $\lceil L_m \rceil$ rows satisfy
+$4|\exc_L(x)| > k_0$ (by Markov's inequality on $e_L \le m / 20$), removing those rows
+and $I_{00} \setminus I_{\mathrm{mid}}$ leaves at least $200$ rows
+$X_0 \subseteq I_{\mathrm{mid}}$ with $g_L(x) \ne c_R$ and $4|\exc_L(x)| \le k_0$. Let
+$Y_R(C, x) := \{y \in I_{\mathrm{mid}} \setminus \{x\} : x \circ_C y \in R \setminus K_0\}$.
+\begin{itemize}[leftmargin=1.8em]
+\item If $|Y_R(C, x)| \ge \lfloor m / 4 \rfloor$ for all $x \in X_0$, fix a $64$-element
+subset $X_1 \subseteq X_0$ and record $Y_R(C, x)$ for $x \in X_1$ (cost $2^{64 m}$).
+This confines at least $64 \lfloor m / 4 \rfloor \ge 15 m$ off-diagonal cells to
+$(R \setminus K_0) \cup T_{\mathrm{std}}$ of size $d + 3 \le 102$, and
+Lemma~\ref{lem:missing} multiplies by $(102 / (k_0 + 3))^{15 m}
+\le \exp(-\tfrac{27}{2} m L_m)$, saving more than $12 m L_m$.
+\item If $|Y_R(C, x)| < \lfloor m / 4 \rfloor$ for some $x \in X_0$, choose $x$ ($200$
+choices) and record $Y_R(C, x)$ and
+$\{y \in I_{\mathrm{mid}} \setminus \{x\} : x \circ_C y = x\}$ ($4^m$ choices, combined
+size $< m / 4 + h_m$ as $x \notin S_R$), leaving a set
+$Y_0 \subseteq I_{\mathrm{mid}} \setminus \{x\}$ of size at least $\tfrac{7}{10} m$ on
+which $x \circ_C y \in K_0 \cup \{e_0, y\}$. Since $g_L(x) \ne c_R$, at most $i_0 / 2$
+elements $w \in I_{00}$ satisfy $g_R(w) = g_L(x)$, and at most $e_R \le m / 20$ have
+$\exc_R(w) \ne \emptyset$, so
+$W_0 := \{w \in I_{\mathrm{mid}} \setminus \{x\} :
+\exc_R(w) = \emptyset,\ g_R(w) \ne g_L(x),\ w \ne g_L(x)\}$ has size at least
+$\tfrac{2}{5} m$, and $\mathrm{Bad} := \{(y, w) \in Y_0 \times W_0 : y \ne w\}$ has size
+at least $\tfrac{1}{4} m^2$. For every $(y, w) \in \mathrm{Bad}$, any value
+$z = y \circ_C w \in K_0 \setminus (\exc_L(x) \cup \{g_L(x)\})$ would yield
+$(x \circ_C y) \star_C w = x \circ_C z = g_L(x)$, contradicting each of the three cases
+$x \circ_C y = a \in K_0$ ($a \circ_C w = g_R(w) \ne g_L(x)$), $x \circ_C y = y$
+($y \circ_C w = z \ne g_L(x)$), and $x \circ_C y = e_0$ ($e_0 \circ_C w = w \ne g_L(x)$).
+Thus $y \circ_C w$ lies in a set of size at most
+$\lfloor k_0 / 4 \rfloor + d + 4 \le \tfrac{1}{2}(k_0 + 3)$, and the factor
+$2^{-m^2 / 4}$ saves more than $\tfrac{1}{8} m^2 \gg 12 m L_m$. \qedhere
+\end{itemize}
+\end{proof}
+
+\begin{remark}[Index-$4$ nilpotent obstruction to strict constancy]\label{rem:index4}
+The deviation threshold $\lfloor m / 500 \rfloor$ in Proposition~\ref{prop:ac} cannot
+be reduced to $0$. Take $d = 1$ with $R \setminus K_0 = \{a\}$, distinct elements
+$z_0, z_1 \in K_0$, and a single $x_0 \in I_{00}$; set $x_0 \circ y = a$ for
+$y \in I_{00}$, $x_0 \circ z = z_1$ for $z \in K_0$, $a \circ w = z_1$ for
+$w \in I_{00}$, and all other products meeting $K_0 \cup \{a\}$ equal to $z_0$, with
+$(I_{00} \setminus \{x_0\})^2 \to K_0$ arbitrary. This yields $k_0^{(i_0 - 1)^2}$
+index-$4$ nilpotent tables having $g_L(x_0) = z_1 \ne z_0 = c_R$ and $e_L = e_R = 0$.
+Allowing up to $\lfloor m / 500 \rfloor$ deviations supplies enough independent rows
+for the $64$-row saving in the first branch while keeping
+$\log B_{\mathrm{ac}} \le \tfrac{3}{1000} m L_m$.
+\end{remark}
+
+\subsection{Local-unit impossibility, absorbing columns, and pure core}\label{subsec:pure}
+Write $U_0(C) := I_{00} \setminus (S_L(C) \cup S_R(C))$ (so $U_0(C^{\op}) = U_0(C)$)
+and $L_c := \lceil L_m \rceil$.
+
+\begin{lemma}[Local-unit impossibility on non-sticky morphisms]\label{lem:no-unit}
+For every $C \in \mathcal{T}(E, \src, \tgt)$ with $R(C) \in \mathcal{R}_{\mathrm{main}}$,
+dominant identity $e_0$, and distinct $x, y \in U_0(C)$, one has $x \circ_C y \ne e_0$.
+\end{lemma}
+
+\begin{proof}
+Suppose $x \circ_C y = e_0$. For every $u \in I_{00} \setminus \{x, y\}$, associativity
+and Lemma~\ref{lem:id}(2) give $x \star_C (y \circ_C u) = e_0 \circ_C u = u$, where
+$v := y \circ_C u \in R(C) \cup \{e_0, y, u\}$. We cannot have $v = e_0$ (else
+$x = x \circ_C e_0 = u$), and as $v$ ranges over $R(C) \cup \{y\}$ the product
+$x \circ_C v$ attains at most $|R(C)| + 1$ values. For all remaining
+$u \in I_{00} \setminus \{x, y\}$ we must have $v = u$ and hence $x \circ_C u = u$, so
+$|\{u \in I_{00} : x \circ_C u = u\}| \ge i_0 - t - 3 \ge m / 2$, forcing
+$x \in S_R(C)$ and contradicting $x \in U_0(C)$.
+\end{proof}
+
+Define the set of \emph{left-absorbing columns}
+\begin{align*}
+  A_L(C) := \bigl\{y \in U_0(C) : \exists x \in U_0(C) \setminus \{y\},\
+    &4|\exc_L(x)| \le k_0,\ x \circ_C y = x, \\
+    &|\{w \in U_0(C) \setminus \{x\} : x \circ_C w \ne g_L(x)\}| > \lfloor m / 2 \rfloor\bigr\},
+\end{align*}
+and define the dual set $A_R(C) := A_L(C^{\op})$.
+
+\begin{proposition}[Elimination of abundant absorbing columns]\label{prop:absorb}
+For $\log m \ge 10^{24}$, the number of core tables $C \in \mathcal{T}(E, \src, \tgt)$
+with $|A_L(C)| \ge 3 \times 10^6 L_c$ or $|A_R(C)| \ge 3 \times 10^6 L_c$ is at most
+$2 F(m)$.
+\end{proposition}
+
+\begin{proof}
+By $C^{\op}$-duality it suffices to bound core tables with
+$|A_L(C)| \ge 3 \times 10^6 L_c$ by $F(m)$. Fix a core border fiber
+$\mathcal{S}_{\mathrm{fib}}$ and set $s_1 := 60 L_c$. Since
+$|U_0 \setminus I_{\mathrm{mid}}| = p_{\mathrm{pre}} \le 2 q_0 + 2 d_2
+\le 1.61 \times 10^6 L_c$, we have $|A_L(C) \cap I_{\mathrm{mid}}| \ge 5 s_1$, so
+Lemma~\ref{lem:witness} extracts $Y_1 \subseteq I_{\mathrm{mid}}$ of size $s_1$ and a
+witness map $g : Y_1 \to U_0 \setminus Y_1$ with $g(y) \circ_C y = g(y)$,
+$4|\exc_L(g(y))| \le k_0$, and more than $\lfloor m / 2 \rfloor$ non-$g_L(g(y))$ entries
+in row $g(y)$ on $U_0 \setminus \{g(y)\}$.
+
+Fiber over $Y_1$ and $g$ (at most $m^{2 s_1} = \exp(120 L_c L_m) = \exp(o(m L_m))$
+choices), split $\off(I_{\mathrm{mid}}) = D_1 \sqcup D_2$ with
+$D_2 := \{(y, w) \in \off(I_{\mathrm{mid}}) : y \in Y_1\}$ and
+$D_1 := \off(I_{\mathrm{mid}}) \setminus D_2$ ($|D_1| \ge \tfrac{1}{5} m^2$), and fiber
+over $U = U_{D_1}(C) \subseteq K_0$ and $C|_{D_1}$. Since $g(y) \notin Y_1$, the entire
+row of $g(y)$ is then fixed, and
+$W_y := \{w \in I_{\mathrm{mid}} \setminus Y_1 : g(y) \circ_C w \ne g_L(g(y))\}$ has
+size at least $\tfrac{49}{100} m$, giving at least $29 m L_c$ pairs
+$(y, w) \in D_2$ with $w \in W_y$. For each such pair, if
+$y \circ_C w = z \in K_0 \setminus \exc_L(g(y))$, then
+$g(y) \circ_C w = (g(y) \circ_C y) \circ_C w = g(y) \circ_C z = g_L(g(y))$,
+contradicting $w \in W_y$; hence
+$y \circ_C w \in \exc_L(g(y)) \cup (R \setminus K_0) \cup T_{\mathrm{std}}(e_0; y, w)$
+of size at most $\lfloor k_0 / 4 \rfloor + 99 + 3 \le \tfrac{1}{2}(k_0 + 3)$. This
+gains a factor $2^{-29 m L_c} \le \exp(-14 m L_m)$, and summing over $U$ via
+Lemma~\ref{lem:missing} saves more than $12 m L_m$, bounding the count by $F(m)$.
+\end{proof}
+
+\begin{proposition}[Pure core bound]\label{prop:pure}
+Assume $\log m \ge 10^{24}$. The number of core tables in
+$\mathcal{T}(E, \src, \tgt)$ for which $g_L$ and $g_R$ are almost constant,
+$|A_L(C)| < 3 \times 10^6 L_c$, and $|A_R(C)| < 3 \times 10^6 L_c$ is at most
+$F(m)\exp(\tfrac{3}{10} m L_m)$.
+\end{proposition}
+
+\begin{proof}
+Apply Theorem~\ref{thm:master} with
+$B_{g,L} = B_{g,R} = B_{\mathrm{ac}}(m, t, i_0) \le \exp(\tfrac{3}{1000} m L_m)$ from
+Proposition~\ref{prop:ac}(2). On a core border fiber $\mathcal{S}_{\mathrm{fib}}$, set
+\[
+  L_{\mathrm{low}}(C) := \bigl\{x \in I_{\mathrm{mid}} :
+    |\{w \in U_0 \setminus \{x\} : x \circ_C w \ne g_L(x)\}| \le \lfloor m / 2 \rfloor\bigr\},
+\]
+and define $R_{\mathrm{low}}(C)$ dually for columns. Each $x \in L_{\mathrm{low}}(C)$
+satisfies $|\{w \in I_{\mathrm{mid}} \setminus \{x\} : x \circ_C w = g_L(x)\}|
+\ge \lfloor 9 m / 20 \rfloor$. On the sub-fiber with $|L_{\mathrm{low}}(C)| \ge 30$
+(and dually $|R_{\mathrm{low}}(C)| \ge 30$), selecting $30$ such rows and recording
+their $g_L(x)$-sets ($2^{30 m}$) pins at least $13 m$ entries to singletons and saves
+more than $10 m L_m$ via Lemma~\ref{lem:missing}.
+
+On the complementary pure sub-fiber, both $|L_{\mathrm{low}}(C)|$ and
+$|R_{\mathrm{low}}(C)|$ are strictly below $30$, and both
+$|A_L(C) \cap I_{\mathrm{mid}}|$ and $|A_R(C) \cap I_{\mathrm{mid}}|$ are strictly
+below $3 \times 10^6 L_c$. Fibering over these four subsets
+costs $\exp(O(L_m^2))$. With the border-invariant sets
+$X_{\mathrm{exc}} := \{x \in I_{\mathrm{mid}} : 4|\exc_L(x)| > k_0\}$ and
+$W_{\mathrm{exc}} := \{w \in I_{\mathrm{mid}} : 4|\exc_R(w)| > k_0\}$ (each of size at
+most $L_c$), define
+\[
+  B_{\mathrm{row}} := X_{\mathrm{exc}} \cup L_{\mathrm{low}} \cup (A_R \cap I_{\mathrm{mid}}),
+  \qquad
+  B_{\mathrm{col}} := W_{\mathrm{exc}} \cup R_{\mathrm{low}} \cup (A_L \cap I_{\mathrm{mid}}),
+\]
+and the mask
+$\mathcal{M} := \{(x, y) \in \off(I_{\mathrm{mid}}) :
+x \in B_{\mathrm{row}} \text{ or } y \in B_{\mathrm{col}}\}$, so
+$|\mathcal{M}| \le 7 \times 10^6 m L_c$ and
+$\mathcal{P} := \off(I_{\mathrm{mid}}) \setminus \mathcal{M}$ has size at least
+$\tfrac{1}{5} m^2$. For every $(x, y) \in \mathcal{P}$, Lemma~\ref{lem:no-unit} rules
+out $x \circ_C y = e_0$, $x \notin X_{\mathrm{exc}} \cup L_{\mathrm{low}}$ and
+$y \notin A_L \cap I_{\mathrm{mid}}$ rule out $x \circ_C y = x$, and
+$y \notin W_{\mathrm{exc}} \cup R_{\mathrm{low}}$ and
+$x \notin A_R \cap I_{\mathrm{mid}}$ rule out $x \circ_C y = y$. Hence
+$x \circ_C y \in F(x, y) \setminus U_{\off(I_{\mathrm{mid}})}(C)$ (tail $c = 0$) on
+$\mathcal{P}$, while each $(x, y) \in \mathcal{M}$ lies in $F(x, y) \cup \{x, y\}$ of
+size at most $k_0 + 2$. Lemma~\ref{lem:missing} with $c = 0$ bounds the sub-fiber by
+\[
+  2^m \exp(26 d m)\, k_0^{|\mathcal{P}|}(k_0 + 2)^{|\mathcal{M}|}
+  = 2^m \exp(26 d m)\, k_0^{a_0(a_0 - 1)}\!\left(1 + \frac{2}{k_0}\right)^{|\mathcal{M}|}.
+\]
+Since $(2 / k_0)|\mathcal{M}| \le (5 L_m / m) \cdot 7 \times 10^6 m L_c = O(L_m^2)
+\ll m$, combining with the core border bound and
+$2 \log B_{\mathrm{ac}} \le \tfrac{3}{500} m L_m$ gives exponent at most
+$\log F(m) + \tfrac{24}{100} m L_m$, so summing over $R$ and $\iota$ ($2^m (m + 1)^{10}$
+choices) remains below $F(m)\exp(\tfrac{3}{10} m L_m)$.
+\end{proof}
+
+\begin{proof}[Proof of Theorem~\ref{thm:cat-krs}]
+Combining Propositions~\ref{prop:coarse}(3), \ref{prop:dom},
+\ref{prop:regimes}(1)--(3), \ref{prop:ac}(1), \ref{prop:absorb}, and~\ref{prop:pure}
+for $k = m = |E^c|$ with $\log m \ge 10^{24}$ yields
+\[
+  \bigl|\mathcal{T}(E, \src, \tgt)\bigr|
+  \le \bigl(10 + \exp(\tfrac{3}{10} m L_m)\bigr) F(m)
+  \le F(m)\,\exp\!\left(\frac{2}{5}\, m L_m\right). \qedhere
+\]
+\end{proof}
+
+\section{Multi-object stratum summation and proofs of the main theorems}\label{sec:summation}
+
+For $2 \le r \le n$ and $m := n - r$, define
+$B(n, r) := \min\bigl((m + 1)^{m^2}, \lfloor F(m)\exp(\tfrac{2}{5} m \log m) \rfloor\bigr)$
+when $\log m \ge 10^{24}$, and $B(n, r) := (m + 1)^{m^2}$ otherwise. By
+Lemma~\ref{lem:id}(4) and Theorem~\ref{thm:cat-krs}, every $E \subseteq [n]$ of size
+$r \ge 2$ and every $\src, \tgt : [n] \to [n]$ satisfy
+$|\mathcal{T}(E, \src, \tgt)| \le B(n, r)$.
+
+\begin{proposition}[Uniform per-stratum super-exponential decay]\label{prop:per-stratum}
+Let $n \in \N$ satisfy $\log(n - \lfloor n / 10 \rfloor) \ge 10^{24}$. For every
+$r \in \{2, 3, \dots, n\}$,
+\[
+  \binom{n}{r}\, r^{2(n - r)}\, B(n, r)
+  \le F(n - 1)\,\exp\!\left(-\frac{3}{2}\, n \log n\right).
+\]
+\end{proposition}
+
+\begin{proof}
+Set $M := n - 1$, $m := n - r$, $L_n := \log n$, and $L_M := \log M$, so
+$\tfrac{99}{100} L_n \le L_M \le L_n$ and $M L_M \ge \tfrac{95}{100} n L_n$.
+
+\emph{Range~1: $2 \le r \le \lfloor n / 10 \rfloor$.} Here
+$m \ge n - \lfloor n / 10 \rfloor$ satisfies $\log m \ge 10^{24}$, $m < M$, and
+$9 M \le 10 m$. For $r = 2$, the first inequality of Lemma~\ref{lem:peak}(2) gives
+$\log F(n - 2) - \log F(n - 1) \le -\tfrac{99}{100}(2 n - 3) L_M
+\le -\tfrac{194}{100} n L_n$, while $\log\binom{n}{2} + 2 m \log 2
+\le 2 L_n + 2 n \le \tfrac{2}{100} n L_n$ and
+$\tfrac{2}{5} m \log m \le \tfrac{2}{5} n L_n$, totaling
+$(\tfrac{2}{5} + \tfrac{2}{100} - \tfrac{194}{100}) n L_n = -\tfrac{38}{25} n L_n
+< -\tfrac{3}{2} n L_n$. For $3 \le r \le \lfloor n / 10 \rfloor$, write
+$k := r - 1 \ge 2$; using $\binom{n}{r} \le n^r$, the second inequality of
+Lemma~\ref{lem:peak}(2), and $\tfrac{9}{5} \cdot \tfrac{95}{100} > \tfrac{17}{10}$ gives
+\[
+  \log\!\left(\binom{n}{r} r^{2 m} B(n, r)\right) - \log F(M)
+  \le (k + 1) L_n + 2 n \log(k + 1) + \frac{2}{5}\, n L_n - \frac{17}{10}\, k n L_n.
+\]
+Since $(k + 1) L_n \le \tfrac{1}{100} k n L_n$,
+$2 n \log(k + 1) \le 2 k n \le \tfrac{1}{5} k n L_n$, and
+$\tfrac{2}{5} n L_n \le \tfrac{1}{5} k n L_n$, the right-hand side is at most
+$-\tfrac{129}{100} k n L_n \le -\tfrac{129}{50} n L_n < -\tfrac{3}{2} n L_n$.
+
+\emph{Range~2: $\lfloor n / 10 \rfloor < r \le n$.} Here $m \le \tfrac{9}{10} n$, so
+$B(n, r) \le (m + 1)^{m^2}$, $\binom{n}{r} \le 2^n \le n^n$, and $r^{2 m} \le n^{2 n}$
+give $\log(\binom{n}{r} r^{2 m} B(n, r)) \le 3 n L_n + \tfrac{81}{100} n^2 L_n
+\le \tfrac{82}{100} n^2 L_n$, whereas Lemma~\ref{lem:peak}(1) gives
+$\log F(M) \ge \tfrac{95}{100} n^2 L_n$, leaving a deficit of at least
+$\tfrac{13}{100} n^2 L_n > \tfrac{3}{2} n L_n$.
+\end{proof}
+
+\begin{proof}[Proof of Theorems~\ref{thm:main}--\ref{thm:lab-decay} and
+Corollary~\ref{cor:lab-main}]
+Since $n - \lfloor n / 10 \rfloor \to \infty$, all sufficiently large $n$ satisfy
+$\log(n - \lfloor n / 10 \rfloor) \ge 10^{24}$. Summing Proposition~\ref{prop:per-stratum}
+over the $n - 1 < n$ integers $r \in \{2, \dots, n\}$ via Lemma~\ref{lem:strata} and
+using $n \le \exp(\tfrac{1}{10} n L_n)$ yields
+\[
+  C(n) - M(n) \le n \cdot F(n - 1)\exp\!\left(-\frac{3}{2}\, n L_n\right)
+  \le F(n - 1)\exp\!\left(-\frac{7}{5}\, n L_n\right).
+\]
+By Lemma~\ref{lem:monoid-lb}, $0 < F(n - 1) \le M(n)$, so dividing by $M(n)$ gives
+Theorem~\ref{thm:lab-decay}. Likewise, Lemma~\ref{lem:strata} gives
+$c(n) - m(n) \le \sum_{r = 2}^{n} \binom{n}{r} r^{2(n - r)} B(n, r)
+\le F(n - 1)\exp(-\tfrac{7}{5} n L_n)$, and combining Lemma~\ref{lem:monoid-lb} with
+$n! \le n^n = \exp(n L_n)$ yields $F(n - 1) \le \exp(n L_n)\, m(n)$ with $m(n) > 0$, so
+\[
+  \frac{c(n) - m(n)}{m(n)}
+  \le \exp(n L_n)\exp\!\left(-\frac{7}{5}\, n L_n\right)
+  = \exp\!\left(-\frac{2}{5}\, n L_n\right),
+\]
+proving Theorem~\ref{thm:unlab-decay}. Finally, whenever sequences $a(n), b(n) \in \N$
+satisfy $0 < a(n) \le b(n)$ and $\rho(n) := (b(n) - a(n)) / a(n) \le \exp(-\gamma n \log n)$
+eventually with $\gamma > 0$, one has $\log n \ge 1$ for $n \ge 3$ (as
+$e < (6/5)^6 < 3$), so $0 \le \rho(n) \le e^{-\gamma n} \to 0$ and
+$a(n) / b(n) = 1 / (1 + \rho(n)) \to 1$. Applying this to $(m, c, 2/5)$ and
+$(M, C, 7/5)$ yields Theorem~\ref{thm:main} and Corollary~\ref{cor:lab-main}.
+\end{proof}
+
+\section{Concluding remarks and Lean 4 formalization}\label{sec:remarks}
+
+\subsection{Remarks and further directions}\label{subsec:further}
+\begin{enumerate}[label=(\arabic*),leftmargin=2em]
+\item \emph{$3$-nilpotent dominance and connected categories (OEIS A125697, A125698).}
+Together with the fact that asymptotically almost all monoids of order $n$ arise by
+adjoining an identity to a $3$-nilpotent semigroup of order $n - 1$~\cite{KRS76,KR85},
+Theorem~\ref{thm:main} confirms the full heuristic of Cruttwell and
+Leblanc~\cite{CL14}: almost all finite categories are $3$-nilpotent semigroups with an
+identity adjoined. In terms of the OEIS A125697 triangle $T(n, r)$ of $n$-morphism,
+$r$-object categories~\cite{AB07b}, Theorem~\ref{thm:unlab-decay} reads
+$\sum_{r = 2}^{n} T(n, r) / T(n, 1) \le \exp(-\tfrac{2}{5} n \log n)$ eventually.
+Furthermore, every monoid is connected, so the number $c_{\mathrm{conn}}(n)$ of
+isomorphism classes of connected categories with $n$ morphisms
+(OEIS A125698~\cite{AB07c}) satisfies $m(n) \le c_{\mathrm{conn}}(n) \le c(n)$ for all
+$n \ge 1$, giving $\lim_{n \to \infty} c_{\mathrm{conn}}(n) / c(n) = 1$ and
+$(c_{\mathrm{conn}}(n) - m(n)) / m(n) \le \exp(-\tfrac{2}{5} n \log n)$ for all
+sufficiently large $n$.
+\item \emph{Sharp second-order asymptotics of multi-object categories.} Taking the
+disjoint union of a monoid of order $n - 1$ with a single isolated object gives
+$c(n) - m(n) \ge m(n - 1)$ and $C(n) - M(n) \ge n M(n - 1)$, so
+\[
+  \frac{c(n) - m(n)}{m(n)} \ge \exp\!\bigl(-(2 + o(1)) n \log n\bigr), \qquad
+  \frac{C(n) - M(n)}{M(n)} \ge \exp\!\bigl(-(2 + o(1)) n \log n\bigr).
+\]
+The $\exp(-\Theta(n \log n))$ scale of Theorems~\ref{thm:unlab-decay}
+and~\ref{thm:lab-decay} is therefore sharp; it is natural to ask whether in fact
+$\lim_{n \to \infty} (c(n) - m(n)) / m(n - 1) = 1$, meaning that almost all multi-object
+categories consist of a monoid of order $n - 1$ and one isolated object.
+\item \emph{Effective threshold and Cauchy-complete categories.} Our proof favors
+self-containedness over optimizing the threshold $\log(n - \lfloor n / 10 \rfloor)
+\ge 10^{24}$, whereas Table~\ref{tab:counts} shows $m(n) / c(n) > 0.999$ already at
+$n = 9$; obtaining a small explicit threshold and determining the asymptotic structure
+of Cauchy-complete (idempotent-complete) categories with $n$ morphisms remain open.
+\end{enumerate}
+
+\subsection{Formal verification in Lean 4}\label{subsec:lean}
+All definitions, intermediate lemmas, and main results are formalized from first
+principles in \texttt{OeisA125696.lean} (9,201 lines, namespace \texttt{OeisA125696})
+over 11 Mathlib imports, without unproved assumptions, custom axioms, Boolean
+reflection tactics, or heartbeat overrides, and without invoking any external semigroup
+enumeration theorem. Sections~\ref{sec:model}--\ref{sec:summation} correspond in the
+source file to the logarithmic and combinatorial estimates (\texttt{\#L76}--\texttt{\#L885}),
+the arrow-table decomposition and $3$-nilpotent lower bound
+(\texttt{\#L886}--\texttt{\#L1437}), the coarse block-cover bound
+(\texttt{\#L1438}--\texttt{\#L2654}), dominant-object concentration
+(\texttt{\#L2655}--\texttt{\#L3011}), two-sided Hamming balls, separating tuples, and
+master border reduction (\texttt{\#L3012}--\texttt{\#L6907}), sharp core analysis and
+Theorem~\ref{thm:cat-krs} (\texttt{\#L6908}--\texttt{\#L8879}), and multi-object stratum
+summation (\texttt{\#L8880}--\texttt{\#L9201}). All four exported theorems depend only
+on \texttt{propext}, \texttt{Classical.choice}, and \texttt{Quot.sound}, and are
+verified against \texttt{Challenge.lean} via \texttt{comparator}.
+Table~\ref{tab:lean} summarizes the public interface.
+
+\begin{table}[ht]
+\centering
+\caption{Public declarations in namespace \texttt{OeisA125696} of
+\texttt{OeisA125696.lean}.}\label{tab:lean}
+{\small
+\begin{tabular}{ll}
+\toprule
+Mathematical object or result & Declaration (line) \\
+\midrule
+Arrow tables on $[n]$ & \leandecl{ArrowTable}{36} \\
+Category isomorphism $C \cong D$ & \leandecl{Isomorphic}{50} \\
+One-object predicate & \leandecl{HasOneObject}{57} \\
+Category count $c(n)$ (A125696) & \leandecl{categoryCount}{61} \\
+Monoid count $m(n)$ (A058129) & \leandecl{monoidCount}{65} \\
+Labelled category count $C(n)$ & \leandecl{labelledCategoryCount}{69} \\
+Labelled monoid count $M(n)$ & \leandecl{labelledMonoidCount}{73} \\
+Theorem~\ref{thm:lab-decay} (labelled decay) & \leandecl{labelled\_multiObject\_ratio\_superexp\_decay}{9093} \\
+Theorem~\ref{thm:unlab-decay} (unlabelled decay) & \leandecl{multiObject\_ratio\_superexp\_decay}{9110} \\
+Theorem~\ref{thm:main} ($m(n)/c(n) \to 1$) & \leandecl{oeis\_a125696}{9174} \\
+Corollary~\ref{cor:lab-main} ($M(n)/C(n) \to 1$) & \leandecl{labelled\_monoid\_proportion\_tendsto\_one}{9184} \\
+\bottomrule
+\end{tabular}}
+\end{table}
+
+\begin{thebibliography}{99}
+
+\bibitem{AB07a}
+F.~T.~Adams-Watters and C.~G.~Bower (with contributions by T.~Anton, E.~Beregovsky,
+and B.~Spitz), \emph{Sequence A125696: Number of categories with $n$ morphisms}, The
+On-Line Encyclopedia of Integer Sequences, 2007--2026,
+\url{https://oeis.org/A125696}.
+
+\bibitem{AB07b}
+F.~T.~Adams-Watters and C.~G.~Bower, \emph{Sequence A125697: Table, $T(n, k)$ is the
+number of categories with $n$ morphisms and $k$ objects}, The On-Line Encyclopedia of
+Integer Sequences, 2007--2026, \url{https://oeis.org/A125697}.
+
+\bibitem{AB07c}
+F.~T.~Adams-Watters and C.~G.~Bower, \emph{Sequence A125698: Number of connected
+categories with $n$ morphisms}, The On-Line Encyclopedia of Integer Sequences,
+2007--2026, \url{https://oeis.org/A125698}.
+
+\bibitem{All10}
+S.~Allouch, \emph{On the existence of a category with a given matrix}, preprint, 2010,
+\url{https://arxiv.org/abs/1007.2884}.
+
+\bibitem{All12}
+S.~Allouch, \emph{Classification des cat\'egories associ\'ees \`a la matrice des
+coefficients $2$ d'ordre donn\'ee}, preprint, 2012,
+\url{https://arxiv.org/abs/1205.5332}.
+
+\bibitem{Bow00}
+C.~G.~Bower, \emph{Sequence A058129: Number of nonisomorphic monoids (semigroups with
+identity) of order $n$}, The On-Line Encyclopedia of Integer Sequences, 2000,
+\url{https://oeis.org/A058129}.
+
+\bibitem{CL14}
+G.~Cruttwell and R.~Leblanc, \emph{Counting finite categories}, invited talk at the AMS
+Fall Eastern Sectional Meeting (Special Session on New Directions in Category Theory),
+Dalhousie University, Halifax, October 19, 2014 (updated slides 2018),
+\url{https://www.reluctantm.com/gcruttw/publications/ams2014CruttwellCountingFiniteCats.pdf}.
+
+\bibitem{DM12}
+A.~Distler and J.~D.~Mitchell, \emph{The number of nilpotent semigroups of degree $3$},
+Electron.\ J.\ Combin.\ \textbf{19} (2012), no.~2, Paper~51, 19~pp.,
+\url{https://doi.org/10.37236/2441}.
+
+\bibitem{DFM26}
+I.~Dolinka, D.~G.~FitzGerald, and J.~D.~Mitchell, \emph{Semirigidity and the
+enumeration of nilpotent semigroups of index three}, Semigroup Forum \textbf{112}
+(2026), no.~1, 24--47, \url{https://doi.org/10.1007/s00233-025-10608-0}.
+
+\bibitem{Gha22}
+N.~Ghannoum, \emph{Classification of grouplike categories}, preprint, 2022,
+\url{https://arxiv.org/abs/2208.08313}.
+
+\bibitem{GS22}
+N.~Ghannoum and C.~Simpson, \emph{Simple semigroups in finite categories}, preprint,
+2022, \url{https://arxiv.org/abs/2210.00505}.
+
+\bibitem{KRS76}
+D.~J.~Kleitman, B.~R.~Rothschild, and J.~H.~Spencer, \emph{The number of semigroups of
+order $n$}, Proc.\ Amer.\ Math.\ Soc.\ \textbf{55} (1976), no.~1, 227--232,
+\url{https://doi.org/10.1090/S0002-9939-1976-0414380-0}.
+
+\bibitem{Kor78}
+A.~D.~Korshunov, \emph{Enumeration of finite automata}, Problemy Kibernet.\ \textbf{34}
+(1978), 5--82 (in Russian).
+
+\bibitem{KR85}
+V.~Koubek and V.~R\"odl, \emph{Note on the number of monoids of order $n$}, Comment.\
+Math.\ Univ.\ Carolin.\ \textbf{26} (1985), no.~2, 309--314,
+\url{https://dml.cz/handle/10338.dmlcz/106370}.
+
+\bibitem{Nie14}
+E.~Nielsen, \emph{Counting categories with at most $n$ morphisms}, MathOverflow
+question 159882, March 9, 2014, \url{https://mathoverflow.net/questions/159882}.
+
+\bibitem{Slo}
+N.~J.~A.~Sloane, \emph{Sequence A001423: Number of semigroups of order $n$, considered
+to be equivalent when they are isomorphic or anti-isomorphic}, The On-Line Encyclopedia
+of Integer Sequences, \url{https://oeis.org/A001423}.
+
+\bibitem{Spi26}
+B.~Spitz, \emph{SmallCategories}, software repository, 2026, available at
+\url{https://github.com/diracdeltafunk/SmallCategories}.
+
+\bibitem{Swe25}
+D.~Sweeney, \emph{Homotopy types of small semigroups}, preprint, 2025,
+\url{https://arxiv.org/abs/2502.05276}.
+
+\end{thebibliography}
+
+\end{document}

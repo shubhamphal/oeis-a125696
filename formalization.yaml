@@ -1,0 +1,152 @@
+# yaml-language-server: $schema=https://raw.githubusercontent.com/mathlib-initiative/formalization.yaml/main/schema/formalization.schema.json
+version: "v0.4"
+
+project:
+  name: "Almost All Finite Categories Are Monoids: Resolution of the Cruttwell-Leblanc Conjecture (OEIS A125696)"
+  description: >-
+    Unconditional, self-contained Lean 4 proof of the 2014 conjecture of
+    G. Cruttwell and R. Leblanc (recorded in OEIS A125696) that the proportion
+    monoidCount n / categoryCount n of one-object categories (monoids of order
+    n, OEIS A058129) among isomorphism classes of finite categories with n
+    morphisms tends to 1 as n tends to infinity, together with the companion
+    AMS LaTeX paper in paper/oeis_a125696.tex. Proves from first principles a
+    categorical Kleitman-Rothschild-Spencer upper bound of
+    F(k) * exp((2/5) * k * log k) on arrow tables with a fixed identity set E
+    and fixed source and target maps on k = |E^c| non-identity morphisms
+    (uniformly in the ambient size n), where F(k) is the maximum of t^((k-t)^2)
+    over 1 <= t <= k, and deduces the quantitative super-exponential decay
+    bounds (categoryCount n - monoidCount n) / monoidCount n <=
+    exp(-(2/5) * n * log n) and
+    (labelledCategoryCount n - labelledMonoidCount n) / labelledMonoidCount n <=
+    exp(-(7/5) * n * log n) for all sufficiently large n, as well as labelled
+    monoid dominance labelledMonoidCount n / labelledCategoryCount n -> 1.
+  authors:
+    - "Shubham Milind Phal"
+    - "Gemini (Google DeepMind)"
+  license: "Apache-2.0"
+  responsible_maintainers:
+    - "Shubham Milind Phal"
+
+classification:
+  arxiv: ["math.CT", "math.CO", "math.GR"]
+  msc2020: ["18A99", "05A16", "18B40", "20M10"]
+
+sources:
+  - title: "Almost All Finite Categories Are Monoids: Resolution of the Cruttwell-Leblanc Conjecture (OEIS A125696)"
+    authors:
+      - "Shubham Milind Phal"
+      - "Gemini (Google DeepMind)"
+    type: "original-proof"
+    location: "paper/oeis_a125696.tex"
+    relationship: "other"
+    note: "Original unconditional proof of the Cruttwell-Leblanc conjecture (OEIS A125696) and quantitative labelled and unlabelled super-exponential multi-object decay bounds via a self-contained categorical Kleitman-Rothschild-Spencer upper bound; formalized in OeisA125696.lean with companion AMS paper paper/oeis_a125696.{tex,pdf}."
+    license: "Apache-2.0"
+    author_endorsement: "participated"
+  - title: "Counting finite categories"
+    authors:
+      - "Geoff Cruttwell"
+      - "Rejean Leblanc"
+    type: "other"
+    location: "https://www.reluctantm.com/gcruttw/publications/ams2014CruttwellCountingFiniteCats.pdf"
+    relationship: "background"
+    note: "Invited talk at the AMS Fall Eastern Sectional Meeting (Dalhousie University, Halifax, October 19, 2014; updated slides 2018) formulating the conjecture that asymptotically almost all finite categories with n morphisms are monoids (and hence 3-nilpotent semigroups with an identity adjoined)."
+    license: "unknown"
+    author_endorsement: "not-contacted"
+  - title: "Sequence A125696: Number of categories with n morphisms"
+    authors:
+      - "Franklin T. Adams-Watters"
+      - "Christian G. Bower"
+    type: "website"
+    location: "https://oeis.org/A125696"
+    relationship: "background"
+    note: "OEIS entry for isomorphism classes of categories with n morphisms (2007-2026, with contributions by Thomas Anton, Elijah Beregovsky, and Ben Spitz), recording the asymptotic dominance conjecture relative to OEIS A058129."
+    license: "unknown"
+    author_endorsement: "not-contacted"
+  - title: "The number of semigroups of order n"
+    authors:
+      - "Daniel J. Kleitman"
+      - "Bruce R. Rothschild"
+      - "Joel H. Spencer"
+    type: "paper"
+    location: "Proc. Amer. Math. Soc. 55 (1976), no. 1, 227-232 (doi:10.1090/S0002-9939-1976-0414380-0)"
+    relationship: "background"
+    note: "Classical asymptotic enumeration proving that almost all finite semigroups of order n are 3-nilpotent."
+    license: "unknown"
+    author_endorsement: "not-contacted"
+
+status:
+  scope: >-
+    Complete, self-contained proof over 11 Mathlib imports of all four exported
+    theorems: (1) labelled_multiObject_ratio_superexp_decay proving eventual
+    exp(-(7/5) * n * log n) decay of the labelled multi-object ratio;
+    (2) multiObject_ratio_superexp_decay proving eventual
+    exp(-(2/5) * n * log n) decay of the unlabelled multi-object ratio;
+    (3) oeis_a125696 resolving the Cruttwell-Leblanc conjecture
+    monoidCount n / categoryCount n -> 1; and
+    (4) labelled_monoid_proportion_tendsto_one proving
+    labelledMonoidCount n / labelledCategoryCount n -> 1.
+  completeness: "complete"
+  axiom_usage: "standard"
+  sorry_free: true
+  assumptions: []
+
+automation:
+  methods:
+    - method: "agent"
+      models:
+        - "Gemini"
+      framework: "Google DeepMind multi-agent proving harness"
+      tool_setup: "Gemini multi-agent system performing combinatorial and categorical proof discovery, self-contained Lean 4 formalization over Mathlib, independent verification via comparator, and companion AMS LaTeX paper preparation."
+      cost:
+        spend_usd: "not tracked"
+        hardware: "cloud compute"
+      prompting_notes: "Problem sourced from the conjecture of Cruttwell and Leblanc (2014) recorded on OEIS A125696; formalized from first principles without sorry, decide, native_decide, heartbeat overrides, or custom axioms, and audited independently."
+  spend_usd: "not tracked"
+  notes: "Human author directed problem selection, prior-art verification, and submission review; Gemini agents developed the self-contained categorical Kleitman-Rothschild-Spencer upper bound and multi-object stratum analysis, formalized OeisA125696.lean, and prepared paper/oeis_a125696.tex."
+
+fidelity:
+  divergences: >-
+    None. ArrowTable n encodes arrows-only small categories whose morphism set
+    is Fin n via source, target, partial diagrammatic composition, composability,
+    endpoint preservation, left/right identity laws, and associativity;
+    Isomorphic encodes morphism-set permutations preserving source, target, and
+    composition; HasOneObject encodes the existence of a single identity arrow
+    serving as source and target of every morphism; categoryCount n and
+    monoidCount n count the corresponding Quot isomorphism classes (matching
+    OEIS A125696 and OEIS A058129 for all n >= 0, including categoryCount 0 = 1
+    and monoidCount 0 = 0); labelledCategoryCount n and labelledMonoidCount n
+    count the corresponding labelled structures on Fin n; and oeis_a125696
+    states Filter.Tendsto (fun n : N => (monoidCount n : R) /
+    (categoryCount n : R)) Filter.atTop (nhds 1).
+
+review:
+  status: "self-assessed"
+  reviewers:
+    - "Shubham Milind Phal"
+  notes: "Verified via the Lean 4 kernel and comparator across all four exported theorems (zero sorry, zero decide or native_decide, zero set_option or maxHeartbeats overrides, depending exclusively on propext, Classical.choice, and Quot.sound), independent brute-force enumeration of labelled and unlabelled ArrowTable structures for n <= 3, numerical verification of OEIS A125696 and A058129 counts for n <= 9 and all explicit rational inequalities, and programmatic declaration and bibliography verification against paper/oeis_a125696.tex."
+
+alignment:
+  namespace: "OeisA125696"
+  statements:
+    - source: "Theorem 1.3 (paper/oeis_a125696.tex); labelled multi-object super-exponential decay"
+      lean: "OeisA125696.labelled_multiObject_ratio_superexp_decay"
+      module: "OeisA125696"
+      status: "proved"
+      note: "Proves that ((labelledCategoryCount n - labelledMonoidCount n : N) : R) / (labelledMonoidCount n : R) <= Real.exp (-(7 / 5) * n * Real.log n) for all sufficiently large n."
+    - source: "Theorem 1.2 (paper/oeis_a125696.tex); unlabelled multi-object super-exponential decay"
+      lean: "OeisA125696.multiObject_ratio_superexp_decay"
+      module: "OeisA125696"
+      status: "proved"
+      note: "Proves that ((categoryCount n - monoidCount n : N) : R) / (monoidCount n : R) <= Real.exp (-(2 / 5) * n * Real.log n) for all sufficiently large n."
+    - source: "Theorem 1.1 (paper/oeis_a125696.tex); affirmative resolution of the Cruttwell-Leblanc conjecture (OEIS A125696)"
+      lean: "OeisA125696.oeis_a125696"
+      module: "OeisA125696"
+      status: "proved"
+      note: "Proves Filter.Tendsto (fun n : N => (monoidCount n : R) / (categoryCount n : R)) Filter.atTop (nhds 1), establishing that almost all finite categories with n morphisms are monoids."
+    - source: "Corollary 1.4 (paper/oeis_a125696.tex); labelled monoid dominance"
+      lean: "OeisA125696.labelled_monoid_proportion_tendsto_one"
+      module: "OeisA125696"
+      status: "proved"
+      note: "Proves Filter.Tendsto (fun n : N => (labelledMonoidCount n : R) / (labelledCategoryCount n : R)) Filter.atTop (nhds 1)."
+
+acknowledgements: "Built with Lean 4 and Mathlib by the mathlib community. Conjecture formulated by Geoff Cruttwell and Rejean Leblanc (2014) and recorded on OEIS A125696 (sequence created by Franklin T. Adams-Watters and Christian G. Bower)."

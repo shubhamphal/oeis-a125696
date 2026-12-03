@@ -1,0 +1,16 @@
+{
+  "challenge_module": "Challenge",
+  "solution_module": "Solution",
+  "theorem_names": [
+    "OeisA125696.labelled_multiObject_ratio_superexp_decay",
+    "OeisA125696.multiObject_ratio_superexp_decay",
+    "OeisA125696.oeis_a125696",
+    "OeisA125696.labelled_monoid_proportion_tendsto_one"
+  ],
+  "permitted_axioms": [
+    "propext",
+    "Quot.sound",
+    "Classical.choice"
+  ],
+  "enable_nanoda": true
+}
